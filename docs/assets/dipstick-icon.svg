@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Dipstick">
+<rect width="512" height="512" rx="115" fill="#17181B"/>
+<g transform="translate(42 -4)">
+<circle cx="214" cy="318" r="88" fill="none" stroke="#F3F1EA" stroke-width="44"/>
+<rect x="280" y="92" width="44" height="336" rx="22" fill="#F3F1EA"/>
+<path d="M280 180v-66a22 22 0 0 1 44 0v66z" fill="#FFC457"/>
+<rect x="280" y="142" width="44" height="10" fill="#17181B"/>
+<rect x="280" y="198" width="44" height="10" fill="#17181B"/>
+</g>
+</svg>
