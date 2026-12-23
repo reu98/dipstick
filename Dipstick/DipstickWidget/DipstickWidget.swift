@@ -10,25 +10,22 @@ import SwiftUI
 
 struct Provider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> SimpleEntry {
-        SimpleEntry(date: Date(), configuration: ConfigurationAppIntent())
+        SimpleEntry(date: Date(), appValue: "Preview", widgetValue: "Preview")
     }
 
     func snapshot(for configuration: ConfigurationAppIntent, in context: Context) async -> SimpleEntry {
-        SimpleEntry(date: Date(), configuration: configuration)
+        SimpleEntry(date: Date(), appValue: "Preview", widgetValue: "Preview")
     }
-    
+
     func timeline(for configuration: ConfigurationAppIntent, in context: Context) async -> Timeline<SimpleEntry> {
-        var entries: [SimpleEntry] = []
+        let appValue = result { try GroupContainerProbe.read(.app) }
+        let widgetValue = result { try GroupContainerProbe.write(.widget) }
+        let entry = SimpleEntry(date: Date(), appValue: appValue, widgetValue: widgetValue)
+        return Timeline(entries: [entry], policy: .never)
+    }
 
-        // Generate a timeline consisting of five entries an hour apart, starting from the current date.
-        let currentDate = Date()
-        for hourOffset in 0 ..< 5 {
-            let entryDate = Calendar.current.date(byAdding: .hour, value: hourOffset, to: currentDate)!
-            let entry = SimpleEntry(date: entryDate, configuration: configuration)
-            entries.append(entry)
-        }
-
-        return Timeline(entries: entries, policy: .atEnd)
+    private func result(_ operation: () throws -> String) -> String {
+        do { return try operation() } catch { return "Error: \(error.localizedDescription)" }
     }
 
 //    func relevances() async -> WidgetRelevances<ConfigurationAppIntent> {
@@ -38,20 +35,21 @@ struct Provider: AppIntentTimelineProvider {
 
 struct SimpleEntry: TimelineEntry {
     let date: Date
-    let configuration: ConfigurationAppIntent
+    let appValue: String
+    let widgetValue: String
 }
 
 struct DipstickWidgetEntryView : View {
     var entry: Provider.Entry
 
     var body: some View {
-        VStack {
-            Text("Time:")
-            Text(entry.date, style: .time)
-
-            Text("Favorite Emoji:")
-            Text(entry.configuration.favoriteEmoji)
+        VStack(alignment: .leading, spacing: 4) {
+            Text("App: \(entry.appValue)")
+            Text("Widget: \(entry.widgetValue)")
+            Text("Read \(entry.date.ISO8601Format()) · Build \(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?")")
         }
+        .font(.caption2)
+        .minimumScaleFactor(0.5)
     }
 }
 
@@ -63,5 +61,6 @@ struct DipstickWidget: Widget {
             DipstickWidgetEntryView(entry: entry)
                 .containerBackground(.fill.tertiary, for: .widget)
         }
+        .supportedFamilies([.systemLarge])
     }
 }
