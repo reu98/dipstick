@@ -94,6 +94,11 @@
 			path = DipstickTests;
 			sourceTree = "<group>";
 		};
+		1FB0000130DC0000002E70C4 /* Collection */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Collection;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -134,6 +139,7 @@
 			isa = PBXGroup;
 			children = (
 				1F7805B930DBE6A2002E70C4 /* Shared */,
+				1FB0000130DC0000002E70C4 /* Collection */,
 				1F7805B830DBE5F9002E70C4 /* DipstickWidgetExtension.entitlements */,
 				1F78058230DBE4F0002E70C4 /* Dipstick */,
 				1F78059830DBE52C002E70C4 /* DipstickWidget */,
@@ -184,6 +190,7 @@
 			fileSystemSynchronizedGroups = (
 				1F78058230DBE4F0002E70C4 /* Dipstick */,
 				1F7805B930DBE6A2002E70C4 /* Shared */,
+				1FB0000130DC0000002E70C4 /* Collection */,
 			);
 			name = Dipstick;
 			packageProductDependencies = (
@@ -252,6 +259,7 @@
 			fileSystemSynchronizedGroups = (
 				1F7805B930DBE6A2002E70C4 /* Shared */,
 				1FA0000330DC0000002E70C4 /* DipstickTests */,
+				1FB0000130DC0000002E70C4 /* Collection */,
 			);
 			name = DipstickTests;
 			packageProductDependencies = (
