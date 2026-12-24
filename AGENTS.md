@@ -7,6 +7,9 @@ macOS WidgetKit widget showing the remaining quota and reset times of Claude Cod
 Run from the repo root.
 
 ```sh
+# Unit tests, no signing needed
+xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme DipstickTests -configuration Debug CODE_SIGNING_ALLOWED=NO test
+
 # Compile check, no signing needed: app plus widget, then the statusline helper
 xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme Dipstick -configuration Debug CODE_SIGNING_ALLOWED=NO build
 xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme claude-statusline -configuration Debug CODE_SIGNING_ALLOWED=NO build
@@ -15,7 +18,7 @@ xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme claude-statusline -confi
 xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme Dipstick -configuration Debug build
 ```
 
-There is no test target or linter.
+There is no linter.
 
 ## Conventions
 
@@ -38,7 +41,7 @@ There is no test target or linter.
 ## Gotchas
 
 - The Xcode project uses synchronized folders: a file added to a target's folder joins that target automatically. Do not add file entries to `project.pbxproj`.
-- `Dipstick/Shared/` compiles into both the app and the widget, not into `claude-statusline`. Git does not track it while it is empty.
+- `Dipstick/Shared/` compiles into the app, the widget and the tests, not into `claude-statusline`.
 - The app target defaults to `MainActor` isolation; the widget and `claude-statusline` do not. Code in `Shared/` therefore gets different isolation per target, so mark it explicitly (for example `nonisolated`) where it matters.
 - The widget's bundle ID must start with the app's bundle ID, compared case-sensitively, or embedding fails with "Embedded binary's bundle identifier is not prefixed".
 - An app launched from Finder does not inherit the terminal's `PATH`, so finding a CLI must not rely on the process environment.
