@@ -43,6 +43,9 @@ There is no linter.
 
 - The Xcode project uses synchronized folders: a file added to a target's folder joins that target automatically. Do not add file entries to `project.pbxproj`.
 - `Dipstick/Shared/` compiles into the app, the widget and the tests, not into `claude-statusline`.
+- `Dipstick/Collection/` compiles into the app and the tests, not into the widget.
+- Child processes get the stored PATH, not the app's, and are ended as a whole process group.
+- Tests must never run a provider CLI: use stand-in sources and temporary directories.
 - The app target defaults to `MainActor` isolation; the widget and `claude-statusline` do not. Code in `Shared/` therefore gets different isolation per target, so mark it explicitly (for example `nonisolated`) where it matters.
 - The widget's bundle ID must start with the app's bundle ID, compared case-sensitively, or embedding fails with "Embedded binary's bundle identifier is not prefixed".
 - An app launched from Finder does not inherit the terminal's `PATH`, so finding a CLI must not rely on the process environment.
