@@ -10,9 +10,10 @@ Run from the repo root.
 # Unit tests, no signing needed
 xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme DipstickTests -configuration Debug CODE_SIGNING_ALLOWED=NO test
 
-# Compile check, no signing needed: app plus widget, then the statusline helper
-xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme Dipstick -configuration Debug CODE_SIGNING_ALLOWED=NO build
-xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme claude-statusline -configuration Debug CODE_SIGNING_ALLOWED=NO build
+# Compile check, no signing needed: app plus widget, then the statusline helper.
+# The separate build folder keeps unsigned output from overwriting the signed app.
+xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme Dipstick -configuration Debug -derivedDataPath "$TMPDIR/dipstick-unsigned" CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme claude-statusline -configuration Debug -derivedDataPath "$TMPDIR/dipstick-unsigned" CODE_SIGNING_ALLOWED=NO build
 
 # Full signed app with the widget embedded (add -allowProvisioningUpdates if a provisioning profile is missing)
 xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme Dipstick -configuration Debug build
