@@ -52,6 +52,7 @@
 		1F78059630DBE52C002E70C4 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		1F7805B030DBE566002E70C4 /* claude-statusline */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "claude-statusline"; sourceTree = BUILT_PRODUCTS_DIR; };
 		1F7805B830DBE5F9002E70C4 /* DipstickWidgetExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DipstickWidgetExtension.entitlements; sourceTree = "<group>"; };
+		1FA0000230DC0000002E70C4 /* DipstickTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DipstickTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -88,6 +89,11 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		1FA0000330DC0000002E70C4 /* DipstickTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DipstickTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -114,6 +120,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		1FA0000530DC0000002E70C4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -125,6 +138,7 @@
 				1F78058230DBE4F0002E70C4 /* Dipstick */,
 				1F78059830DBE52C002E70C4 /* DipstickWidget */,
 				1F7805B130DBE566002E70C4 /* claude-statusline */,
+				1FA0000330DC0000002E70C4 /* DipstickTests */,
 				1F78059330DBE52C002E70C4 /* Frameworks */,
 				1F78058130DBE4F0002E70C4 /* Products */,
 			);
@@ -136,6 +150,7 @@
 				1F78058030DBE4F0002E70C4 /* Dipstick.app */,
 				1F78059230DBE52C002E70C4 /* DipstickWidgetExtension.appex */,
 				1F7805B030DBE566002E70C4 /* claude-statusline */,
+				1FA0000230DC0000002E70C4 /* DipstickTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -222,6 +237,29 @@
 			productReference = 1F7805B030DBE566002E70C4 /* claude-statusline */;
 			productType = "com.apple.product-type.tool";
 		};
+		1FA0000130DC0000002E70C4 /* DipstickTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1FA0000730DC0000002E70C4 /* Build configuration list for PBXNativeTarget "DipstickTests" */;
+			buildPhases = (
+				1FA0000430DC0000002E70C4 /* Sources */,
+				1FA0000530DC0000002E70C4 /* Frameworks */,
+				1FA0000630DC0000002E70C4 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				1F7805B930DBE6A2002E70C4 /* Shared */,
+				1FA0000330DC0000002E70C4 /* DipstickTests */,
+			);
+			name = DipstickTests;
+			packageProductDependencies = (
+			);
+			productName = DipstickTests;
+			productReference = 1FA0000230DC0000002E70C4 /* DipstickTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -239,6 +277,9 @@
 						CreatedOnToolsVersion = 26.6;
 					};
 					1F7805AF30DBE566002E70C4 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					1FA0000130DC0000002E70C4 = {
 						CreatedOnToolsVersion = 26.6;
 					};
 				};
@@ -260,6 +301,7 @@
 				1F78057F30DBE4F0002E70C4 /* Dipstick */,
 				1F78059130DBE52C002E70C4 /* DipstickWidgetExtension */,
 				1F7805AF30DBE566002E70C4 /* claude-statusline */,
+				1FA0000130DC0000002E70C4 /* DipstickTests */,
 			);
 		};
 /* End PBXProject section */
@@ -273,6 +315,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		1F78059030DBE52C002E70C4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1FA0000630DC0000002E70C4 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -297,6 +346,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		1F7805AC30DBE566002E70C4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		1FA0000430DC0000002E70C4 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -442,7 +498,7 @@
 				CODE_SIGN_ENTITLEMENTS = Dipstick/Dipstick.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 77S8UN4J37;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -476,7 +532,7 @@
 				CODE_SIGN_ENTITLEMENTS = Dipstick/Dipstick.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 77S8UN4J37;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -509,7 +565,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = DipstickWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 77S8UN4J37;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -543,7 +599,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = DipstickWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 77S8UN4J37;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -598,6 +654,40 @@
 			};
 			name = Release;
 		};
+		1FA0000830DC0000002E70C4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = 77S8UN4J37;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.reu98.dipstick.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		1FA0000930DC0000002E70C4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = 77S8UN4J37;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.reu98.dipstick.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -633,6 +723,15 @@
 			buildConfigurations = (
 				1F7805B530DBE566002E70C4 /* Debug */,
 				1F7805B630DBE566002E70C4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1FA0000730DC0000002E70C4 /* Build configuration list for PBXNativeTarget "DipstickTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1FA0000830DC0000002E70C4 /* Debug */,
+				1FA0000930DC0000002E70C4 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

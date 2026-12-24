@@ -1,18 +1,29 @@
-//
-//  AppIntent.swift
-//  DipstickWidget
-//
-//  Created by Hoàng Nguyễn on 23/12/26.
-//
-
-import WidgetKit
 import AppIntents
+import WidgetKit
 
 struct ConfigurationAppIntent: WidgetConfigurationIntent {
     static var title: LocalizedStringResource { "Configuration" }
-    static var description: IntentDescription { "This is an example widget." }
 
-    // An example configurable parameter.
-    @Parameter(title: "Favorite Emoji", default: "😃")
-    var favoriteEmoji: String
+    @Parameter(title: "Display", default: .remaining)
+    var display: DisplayMode
+}
+
+enum DisplayMode: String, AppEnum {
+    case remaining, used
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "Display" }
+    static var caseDisplayRepresentations: [DisplayMode: DisplayRepresentation] {
+        [.remaining: "Remaining", .used: "Used"]
+    }
+}
+
+/// Only leaves a note for the app, which does the reading.
+struct RefreshIntent: AppIntent {
+    static var title: LocalizedStringResource { "Refresh" }
+    static var isDiscoverable: Bool { false }
+
+    func perform() async throws -> some IntentResult {
+        try GroupContainer.shared?.writeRefreshRequest(.now)
+        return .result()
+    }
 }

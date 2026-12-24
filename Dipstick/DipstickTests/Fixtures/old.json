@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": 1700000000,
+  "providers": [
+    {
+      "id": "claude",
+      "name": "Claude",
+      "status": "ok",
+      "readAt": 1798021000,
+      "reason": null,
+      "groups": [
+        {
+          "label": null,
+          "windows": [
+            {
+              "label": "5h",
+              "remainingPercent": 62.4,
+              "resetsAt": 1798029000,
+              "paused": false
+            },
+            {
+              "label": "Weekly",
+              "remainingPercent": 81.0,
+              "resetsAt": 1798300800,
+              "paused": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agy",
+      "name": "Antigravity",
+      "status": "ok",
+      "readAt": 1798020900,
+      "reason": null,
+      "groups": [
+        {
+          "label": "Gemini",
+          "windows": [
+            {
+              "label": "5h",
+              "remainingPercent": 80.2,
+              "resetsAt": 1798026977,
+              "paused": false
+            },
+            {
+              "label": "Weekly",
+              "remainingPercent": 84.1,
+              "resetsAt": 1798531563,
+              "paused": false
+            }
+          ]
+        },
+        {
+          "label": "Claude + GPT",
+          "windows": [
+            {
+              "label": "5h",
+              "remainingPercent": null,
+              "resetsAt": null,
+              "paused": true
+            },
+            {
+              "label": "Weekly",
+              "remainingPercent": 0,
+              "resetsAt": 1798120136,
+              "paused": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

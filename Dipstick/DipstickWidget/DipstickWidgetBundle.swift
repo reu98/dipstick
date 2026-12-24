@@ -12,6 +12,5 @@ import SwiftUI
 struct DipstickWidgetBundle: WidgetBundle {
     var body: some Widget {
         DipstickWidget()
-        DipstickWidgetControl()
     }
 }

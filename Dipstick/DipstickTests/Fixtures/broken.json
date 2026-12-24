@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": 1798021122,
+  "providers": [
+    {
+      "id": "claude",
+      "name": "Claude",
+      "status": "ok",
+      "readAt": 1798021000,
+      "reason": null,
+      "groups": [
+        {
+          "label": null,
+          "windows": [
+            { "label": "5h", "remainingPercent": 62.4, "resetsAt": 1798029000, "paused": false },
+            { "label": "Weekly", "remainingPercent": 81.0, "resetsAt": 1798300800, "paused": false }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agy",
+      "name": "Antigravity",
+      "status": "ok",
+      "readAt": 1798020900,
+      "rea
