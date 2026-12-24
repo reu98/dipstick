@@ -32,9 +32,18 @@ struct CollectorReadTests {
 
     private let directory: TemporaryDirectory
 
+    private let suite = "dipstick-tests-\(UUID().uuidString)"
+    private let preferences: Preferences
+
     init() throws {
         directory = try TemporaryDirectory()
         try directory.script("claude")
+        preferences = Preferences(defaults: try #require(UserDefaults(suiteName: suite)))
+    }
+
+    private func cleanUp() {
+        directory.remove()
+        UserDefaults.standard.removePersistentDomain(forName: suite)
     }
 
     private func collector(
@@ -43,7 +52,8 @@ struct CollectorReadTests {
     ) -> Collector {
         let path = directory.url.path
         return Collector(
-            readDirectories: { [path] }, sources: sources.mapValues(\.source), providers: providers,
+            readDirectories: { [path] }, sources: sources.mapValues(\.source),
+            preferences: preferences, providers: providers,
             timeLimit: timeLimit, wakeDelay: wakeDelay, beatInterval: beatInterval
         )
     }
@@ -60,7 +70,7 @@ struct CollectorReadTests {
     private func settle() async throws { try await Task.sleep(for: .milliseconds(100)) }
 
     @Test func providersAreReadOnLaunchIndependently() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         try directory.script("agy")
         let claude = StandIn(), agy = StandIn(success)
         let collector = collector(["claude": claude, "agy": agy])
@@ -74,7 +84,7 @@ struct CollectorReadTests {
     }
 
     @Test func aRunningReadIsNotDoubled() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         let claude = StandIn()
         let collector = collector(["claude": claude])
         defer { collector.stop() }
@@ -85,7 +95,7 @@ struct CollectorReadTests {
     }
 
     @Test func aReadOverTheTimeLimitFailsWithoutARetry() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         let claude = StandIn(success)
         let collector = collector(["claude": claude], timeLimit: .milliseconds(50))
         defer { collector.stop() }
@@ -100,7 +110,7 @@ struct CollectorReadTests {
     }
 
     @Test func theResultOfAProviderThatDisappearedIsDiscarded() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         let claude = StandIn()
         let collector = collector(["claude": claude])
         defer { collector.stop() }
@@ -118,7 +128,7 @@ struct CollectorReadTests {
     }
 
     @Test func manualRefreshSignalsOnceAfterAllRunningReads() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         try directory.script("codex")
         let claude = StandIn(), codex = StandIn(success)
         let collector = collector(["claude": claude, "codex": codex])
@@ -141,7 +151,7 @@ struct CollectorReadTests {
     }
 
     @Test func manualRefreshWithoutReadsSignalsAtOnce() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         let collector = collector([:])
         defer { collector.stop() }
         await collector.launch()
@@ -152,7 +162,7 @@ struct CollectorReadTests {
     }
 
     @Test func onlyTheLastOfSeveralWakesCountsAfterADelay() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         let claude = StandIn(success)
         let collector = collector(["claude": claude], wakeDelay: .milliseconds(200))
         defer { collector.stop() }
@@ -172,7 +182,7 @@ struct CollectorReadTests {
     }
 
     @Test func theBeatDoesNotWaitForTheLaunchReads() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         let collector = collector(["claude": StandIn()], beatInterval: .milliseconds(20))
         defer { collector.stop() }
         await collector.launch()
@@ -181,7 +191,7 @@ struct CollectorReadTests {
     }
 
     @Test func aReadThatIsSlightlyEarlyStartsLater() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         var claude = ProviderSource.claude
         claude.beatsPerRead = 1
         claude.routineGap = 0.3
@@ -195,8 +205,45 @@ struct CollectorReadTests {
         try await until { standIn.starts == 2 }
     }
 
+    @Test(arguments: [(30.0, false), (90.0, true), (-3600.0, true)])
+    func theRememberedAntigravityReadLimitsTheLaunch(age: TimeInterval, reads: Bool) async throws {
+        defer { cleanUp() }
+        try directory.script("codex")
+        try directory.script("agy")
+        preferences.lastAgyRead = Date.now - age
+        let codex = StandIn(success), agy = StandIn(success)
+        let collector = collector(["codex": codex, "agy": agy])
+        defer { collector.stop() }
+        await collector.launch()
+        try await until { codex.starts == 1 }
+        try await settle()
+        #expect(agy.starts == (reads ? 1 : 0))
+    }
+
+    @Test func onlyAnAntigravityReadIsRemembered() async throws {
+        defer { cleanUp() }
+        try directory.script("codex")
+        let first = collector(["claude": StandIn(success), "codex": StandIn(success)])
+        await first.launch()
+        first.stop()
+        #expect(preferences.lastAgyRead == nil)
+
+        try directory.script("agy")
+        let agy = StandIn(success)
+        let second = collector(["agy": agy])
+        await second.launch()
+        try await until { agy.starts == 1 }
+        second.stop()
+
+        let third = collector(["agy": agy])
+        defer { third.stop() }
+        await third.launch()
+        try await settle()
+        #expect(agy.starts == 1)
+    }
+
     @Test func stopEndsEveryRead() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         try directory.script("codex")
         let claude = StandIn(), codex = StandIn()
         let collector = collector(["claude": claude, "codex": codex])
@@ -207,14 +254,14 @@ struct CollectorReadTests {
     }
 
     @Test func stopEndsALoginShellRunInProgress() async throws {
-        defer { directory.remove() }
+        defer { cleanUp() }
         var started = false, cancelled = false, published = false
         let collector = Collector(readDirectories: { @MainActor in
             started = true
             while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(5)) }
             cancelled = true
             return []
-        })
+        }, preferences: preferences)
         collector.onChange = { _ in published = true }
         let launch = Task { await collector.launch() }
         try await until { started }

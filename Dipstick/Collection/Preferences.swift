@@ -16,4 +16,10 @@ nonisolated struct Preferences {
         get { defaults.bool(forKey: "hasLaunched") }
         nonmutating set { defaults.set(newValue, forKey: "hasLaunched") }
     }
+
+    /// When the last Antigravity read started, so that its gap holds across launches.
+    var lastAgyRead: Date? {
+        get { defaults.object(forKey: "lastAgyRead") as? Date }
+        nonmutating set { defaults.set(newValue, forKey: "lastAgyRead") }
+    }
 }

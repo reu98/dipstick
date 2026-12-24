@@ -16,7 +16,11 @@ nonisolated struct ReadSchedule {
 
     private(set) var beat = 0
     // Never cleared, so that turning a provider off and on cannot get around its gap.
-    private var lastStart: [String: Date] = [:]
+    private var lastStart: [String: Date]
+
+    init(lastStart: [String: Date] = [:]) {
+        self.lastStart = lastStart
+    }
 
     mutating func nextBeat() { beat += 1 }
     mutating func restartBeats() { beat = 0 }
@@ -28,7 +32,7 @@ nonisolated struct ReadSchedule {
         }
         if isRunning { return .skip }
         let isRoutine = cause == .wake || cause == .beat
-        guard let last = lastStart[source.id], let gap = isRoutine ? source.routineGap : source.manualGap
+        guard let last = lastStart[source.id], last <= now, let gap = isRoutine ? source.routineGap : source.manualGap
         else { return .start }
         let due = last + gap
         if now >= due { return .start }

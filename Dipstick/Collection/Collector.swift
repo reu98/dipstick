@@ -29,7 +29,7 @@ final class Collector {
     @ObservationIgnored private let beatInterval: Duration
 
     @ObservationIgnored private var directories: [String] = []
-    @ObservationIgnored private var schedule = ReadSchedule()
+    @ObservationIgnored private var schedule: ReadSchedule
     @ObservationIgnored private var running: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var delayed: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var beats: Task<Void, Never>?
@@ -49,6 +49,7 @@ final class Collector {
         self.readDirectories = readDirectories
         self.sources = sources
         self.preferences = preferences
+        schedule = ReadSchedule(lastStart: preferences.lastAgyRead.map { [ProviderSource.agy.id: $0] } ?? [:])
         disabled = preferences.disabledProviders
         self.providers = providers
         self.timeLimit = timeLimit
@@ -197,7 +198,9 @@ final class Collector {
 
     private func read(_ id: String, _ cause: ReadSchedule.Cause) {
         guard let source = sources[id], let path = detected[id] else { return }
-        schedule.started(id, at: .now)
+        let start = Date.now
+        schedule.started(id, at: start)
+        if id == ProviderSource.agy.id { preferences.lastAgyRead = start }
         log("\(id) read started, \(cause.rawValue)")
         running[id] = Task { [directories, timeLimit] in
             let result = await Self.limited(timeLimit) { await source(path, directories) }

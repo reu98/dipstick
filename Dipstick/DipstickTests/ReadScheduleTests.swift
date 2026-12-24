@@ -64,6 +64,17 @@ struct ReadScheduleTests {
         #expect(decide(.agy, cause, after: 600) == .start)
     }
 
+    @Test(arguments: [(nil, true), (-59.0, false), (-60.0, true), (3600.0, true)] as [(TimeInterval?, Bool)])
+    func aKnownStartAtLaunch(offset: TimeInterval?, starts: Bool) {
+        let schedule = ReadSchedule(lastStart: offset.map { ["agy": start + $0] } ?? [:])
+        #expect(schedule.decide(.agy, cause: .launch, isRunning: false, at: start) == (starts ? .start : .skip))
+    }
+
+    @Test(arguments: [ReadSchedule.Cause.launch, .wake, .beat, .manual])
+    func aClockSetBackDoesNotBlockReads(cause: ReadSchedule.Cause) {
+        #expect(decide(.agy, cause, after: -3600) == .start)
+    }
+
     @Test func gapsAreKeptAcrossARestartOfTheBeats() {
         var schedule = schedule(.agy, beat: 3)
         schedule.restartBeats()
