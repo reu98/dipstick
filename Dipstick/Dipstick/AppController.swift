@@ -8,7 +8,7 @@ final class AppController {
             EventLog.write("login shell run \(result.succeeded ? "succeeded" : "failed, searching common directories")")
             return result.directories
         },
-        sources: [ProviderSource.codex.id: CodexSource.read]
+        sources: [ProviderSource.codex.id: CodexSource.read, ProviderSource.agy.id: AgySource.read]
     )
     private var sample: QuotaStore?
     private var found: Set<String> = []

@@ -1,0 +1,26 @@
+{
+  "conversation_id": "",
+  "status": "SUCCESS",
+  "response": "Gemini Models: 77% weekly remaining",
+  "command": {
+    "name": "usage",
+    "data": {
+      "groups": [
+        {
+          "name": "Gemini Models",
+          "buckets": [
+            { "id": "gemini-weekly", "name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": 0.7772735357284546, "reset_time": "2026-12-29T08:06:03Z", "description": "Refreshes later" },
+            { "id": "gemini-5h", "name": "Five Hour Limit Remaining", "window": "5h", "remaining_fraction": 0.8882370591163635, "reset_time": "2026-12-24T07:29:07.500Z" }
+          ]
+        },
+        {
+          "name": "Claude and GPT models",
+          "buckets": [
+            { "id": "3p-weekly", "window": "weekly", "remaining_fraction": 0.5, "reset_time": "2026-12-24T13:48:56Z" },
+            { "id": "3p-5h", "window": "5h", "remaining_fraction": 1 }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{"status":"SUCCESS","extra":1,"command":{"name":"usage","extra":true,"data":{"extra":[],"groups":[
+  {"name":"Future Models","extra":"x","buckets":[
+    {"window":"monthly","remaining_fraction":0.9},
+    {"window":"5h","remaining_fraction":0.4,"extra":{}},
+    {"window":"weekly"}
+  ]}
+]}}}
