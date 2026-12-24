@@ -41,6 +41,12 @@ struct ReloadPolicyTests {
         #expect(policy.decide(later, at: start + 3600) == .nothing)
     }
 
+    @Test func anUnchangedSnapshotAfterAnOutdatedOneIsImmediate() {
+        var policy = settled()
+        #expect(policy.decide(snapshot(), at: start + 5400) == .nothing)
+        #expect(policy.decide(snapshot(), at: start + 10_801) == .now(immediate: true))
+    }
+
     @Test func differencesWithinAMinuteOrAPercentAreNotChanges() {
         var policy = settled()
         #expect(policy.decide(snapshot(50.9, reset: 630), at: start + 500) == .nothing)

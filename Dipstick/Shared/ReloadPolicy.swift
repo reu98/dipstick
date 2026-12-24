@@ -13,13 +13,17 @@ nonisolated struct ReloadPolicy {
 
     private var requested: (snapshot: Snapshot, at: Date)?
     private var lastRoutine: Date?
+    private var lastEvaluated: Date?
 
     mutating func decide(_ snapshot: Snapshot, at now: Date, userRefresh: Bool = false) -> Decision {
         // Both are read as of now: the widget expires windows of the snapshot it holds by itself.
         let content = DisplayedContent(snapshot, at: now)
         let held = requested.map { DisplayedContent($0.snapshot, at: now) }
+        // By then the widget says it is not updating, whether or not a number changed.
+        let wasOutdated = lastEvaluated.map { now.timeIntervalSince($0) > WidgetContent.outdatedAfter } ?? false
+        lastEvaluated = now
         let immediate: Bool
-        if userRefresh {
+        if userRefresh || wasOutdated {
             immediate = true
         } else if content == held {
             return .nothing
