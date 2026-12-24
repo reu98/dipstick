@@ -11,19 +11,21 @@ nonisolated struct ReloadPolicy {
         case at(Date)
     }
 
-    private var requested: Snapshot?
+    private var requested: (snapshot: Snapshot, at: Date)?
     private var lastRoutine: Date?
 
     mutating func decide(_ snapshot: Snapshot, at now: Date, userRefresh: Bool = false) -> Decision {
         // Both are read as of now: the widget expires windows of the snapshot it holds by itself.
         let content = DisplayedContent(snapshot, at: now)
-        let requested = requested.map { DisplayedContent($0, at: now) }
+        let held = requested.map { DisplayedContent($0.snapshot, at: now) }
         let immediate: Bool
         if userRefresh {
             immediate = true
-        } else if content == requested {
+        } else if content == held {
             return .nothing
-        } else if let requested, !content.isUrgent(after: requested) {
+        // Levels are compared with those shown at that request: a window that expired since
+        // then has none now, which would hide a threshold crossed over its reset.
+        } else if let requested, !content.isUrgent(after: DisplayedContent(requested.snapshot, at: requested.at)) {
             if let lastRoutine, now < lastRoutine + Self.routineGap {
                 return .at(lastRoutine + Self.routineGap)
             }
@@ -31,7 +33,7 @@ nonisolated struct ReloadPolicy {
         } else {
             immediate = true
         }
-        self.requested = snapshot
+        requested = (snapshot, now)
         if !immediate { lastRoutine = now }
         return .now(immediate: immediate)
     }
@@ -77,7 +79,7 @@ private nonisolated struct DisplayedContent: Equatable {
                         // Values the widget does not draw must not count as changes.
                         let unavailable = provider.status == .unavailable
                         let expired = window.resetsAt.map { $0 <= now && (provider.readAt ?? .distantPast) <= $0 } ?? false
-                        let hidden = unavailable || window.paused || expired
+                        let hidden = unavailable || window.paused || expired || window.remainingPercent == nil
                         return Window(
                             label: window.label,
                             percent: hidden ? nil : window.remainingPercent.map { Int($0) },

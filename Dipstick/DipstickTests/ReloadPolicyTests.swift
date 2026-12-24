@@ -118,4 +118,16 @@ struct ReloadPolicyTests {
         _ = policy.decide(single(40, readAt: 0, reset: 6000, status: .unavailable), at: start)
         #expect(policy.decide(single(5, readAt: 1, reset: nil, paused: true, status: .unavailable), at: start + 1) == .nothing)
     }
+
+    @Test func aThresholdCrossedOverAResetIsImmediate() {
+        var policy = ReloadPolicy()
+        _ = policy.decide(single(5, readAt: 0, reset: 60), at: start)
+        #expect(policy.decide(single(100, readAt: 600, reset: 18_600), at: start + 600) == .now(immediate: true))
+    }
+
+    @Test func theResetTimeOfAWindowWithoutANumberIsNotAChange() {
+        var policy = ReloadPolicy()
+        _ = policy.decide(single(nil, readAt: 0, reset: 6000), at: start)
+        #expect(policy.decide(single(nil, readAt: 1, reset: 9000), at: start + 1) == .nothing)
+    }
 }
