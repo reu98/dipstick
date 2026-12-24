@@ -43,7 +43,7 @@ struct ReloadPolicyTests {
 
     @Test func differencesWithinAMinuteOrAPercentAreNotChanges() {
         var policy = settled()
-        #expect(policy.decide(snapshot(50.9, reset: 630), at: start + 600) == .nothing)
+        #expect(policy.decide(snapshot(50.9, reset: 630), at: start + 500) == .nothing)
     }
 
     @Test func providerListAndStatusChangesAreImmediate() {
@@ -84,5 +84,38 @@ struct ReloadPolicyTests {
         var policy = settled()
         #expect(policy.decide(snapshot(20), at: start + 200) == .now(immediate: true))
         #expect(policy.decide(snapshot(19), at: start + 210) == .at(start + 300))
+    }
+
+    private func single(
+        _ percent: Double?, readAt: TimeInterval, reset: TimeInterval?, paused: Bool = false,
+        status: QuotaProvider.Status = .ok
+    ) -> Snapshot {
+        Snapshot(generatedAt: start, providers: [
+            QuotaProvider(id: "claude", name: "Claude", status: status, readAt: start + readAt, groups: [
+                QuotaGroup(windows: [QuotaWindow(
+                    label: "5h", remainingPercent: percent, resetsAt: reset.map { start + $0 }, paused: paused
+                )]),
+            ]),
+        ])
+    }
+
+    @Test func anExpiredWindowGettingItsNumberBackIsRoutine() {
+        var policy = ReloadPolicy()
+        _ = policy.decide(single(40, readAt: 0, reset: 60), at: start)
+        // The widget turns the cell into a dash by itself; nothing to ask for yet.
+        #expect(policy.decide(single(40, readAt: 0, reset: 60), at: start + 300) == .nothing)
+        #expect(policy.decide(single(40, readAt: 600, reset: 60), at: start + 600) == .now(immediate: false))
+    }
+
+    @Test func valuesOfAPausedWindowAreNotChanges() {
+        var policy = ReloadPolicy()
+        _ = policy.decide(single(40, readAt: 0, reset: 6000, paused: true), at: start)
+        #expect(policy.decide(single(5, readAt: 1, reset: 9000, paused: true), at: start + 1) == .nothing)
+    }
+
+    @Test func valuesOfAnUnavailableProviderAreNotChanges() {
+        var policy = ReloadPolicy()
+        _ = policy.decide(single(40, readAt: 0, reset: 6000, status: .unavailable), at: start)
+        #expect(policy.decide(single(5, readAt: 1, reset: nil, paused: true, status: .unavailable), at: start + 1) == .nothing)
     }
 }

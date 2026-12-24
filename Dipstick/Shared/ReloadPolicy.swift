@@ -11,11 +11,13 @@ nonisolated struct ReloadPolicy {
         case at(Date)
     }
 
-    private var requested: DisplayedContent?
+    private var requested: Snapshot?
     private var lastRoutine: Date?
 
     mutating func decide(_ snapshot: Snapshot, at now: Date, userRefresh: Bool = false) -> Decision {
-        let content = DisplayedContent(snapshot)
+        // Both are read as of now: the widget expires windows of the snapshot it holds by itself.
+        let content = DisplayedContent(snapshot, at: now)
+        let requested = requested.map { DisplayedContent($0, at: now) }
         let immediate: Bool
         if userRefresh {
             immediate = true
@@ -29,7 +31,7 @@ nonisolated struct ReloadPolicy {
         } else {
             immediate = true
         }
-        requested = content
+        self.requested = snapshot
         if !immediate { lastRoutine = now }
         return .now(immediate: immediate)
     }
@@ -64,16 +66,24 @@ private nonisolated struct DisplayedContent: Equatable {
 
     let providers: [Provider]
 
-    init(_ snapshot: Snapshot) {
+    init(_ snapshot: Snapshot, at now: Date) {
         func minute(_ date: Date) -> Int { Int(date.timeIntervalSince1970 / 60) }
         providers = snapshot.providers.map { provider in
             Provider(
                 id: provider.id, name: provider.name, status: provider.status, reason: provider.reason,
                 staleSince: provider.status == .stale ? provider.readAt.map(minute) : nil,
                 groups: provider.groups.map { group in
-                    Group(label: group.label, windows: group.windows.map {
-                        Window(label: $0.label, percent: $0.remainingPercent.map { Int($0) },
-                               resetMinute: $0.resetsAt.map(minute), paused: $0.paused)
+                    Group(label: group.label, windows: group.windows.map { window in
+                        // Values the widget does not draw must not count as changes.
+                        let unavailable = provider.status == .unavailable
+                        let expired = window.resetsAt.map { $0 <= now && (provider.readAt ?? .distantPast) <= $0 } ?? false
+                        let hidden = unavailable || window.paused || expired
+                        return Window(
+                            label: window.label,
+                            percent: hidden ? nil : window.remainingPercent.map { Int($0) },
+                            resetMinute: hidden ? nil : window.resetsAt.flatMap { $0 > now ? minute($0) : nil },
+                            paused: !unavailable && window.paused
+                        )
                     })
                 }
             )
