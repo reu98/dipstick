@@ -6,6 +6,7 @@ struct SettingsView: View {
     let showsInstruction: Bool
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var errorMessage: String?
+    @State private var becameKeyAt = Date.now
 
     init(controller: AppController, showsInstruction: Bool, errorMessage: String?) {
         self.controller = controller
@@ -21,10 +22,8 @@ struct SettingsView: View {
                 Text("Right-click the desktop, choose Edit Widgets, then add Dipstick.")
                     .fixedSize(horizontal: false, vertical: true)
             }
-            // A reading turns stale with time alone.
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                providerList(at: context.date)
-            }
+            // A reading turns stale with time alone: the beat's change or reopening the window catches it.
+            providerList(at: max(collector.changedAt, becameKeyAt))
             Divider()
             Toggle("Open at Login", isOn: openAtLogin)
             if loginStatus == .requiresApproval {
@@ -56,6 +55,7 @@ struct SettingsView: View {
         // The user can change this in System Settings while the window is in the background.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             loginStatus = SMAppService.mainApp.status
+            becameKeyAt = .now
         }
     }
 

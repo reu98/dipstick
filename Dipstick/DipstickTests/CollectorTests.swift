@@ -47,7 +47,9 @@ struct CollectorTests {
         #expect(ids(collector) == ["agy"])
 
         try directory.script("claude")
+        let before = collector.changedAt
         collector.beat()
+        #expect(collector.changedAt > before)
         collector.beat()
         #expect(ids(collector) == ["claude", "agy"])
 

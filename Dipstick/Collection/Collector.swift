@@ -8,6 +8,8 @@ final class Collector {
     typealias Source = @Sendable (_ path: String, _ searchPath: [String]) async -> ReadResult
 
     private(set) var store = QuotaStore()
+    /// When the last change was reported; statuses that depend on time are worth evaluating again then.
+    private(set) var changedAt = Date.now
     /// Provider ID to CLI path.
     private(set) var detected: [String: String] = [:]
     private(set) var hasDetected = false
@@ -59,7 +61,7 @@ final class Collector {
         guard !isStopped else { return }
         scan()
         readAll(.launch)
-        onChange(false)
+        notify(false)
         startBeats()
     }
 
@@ -72,12 +74,12 @@ final class Collector {
         readAll(.manual)
         let reads = Array(running.values)
         if reads.isEmpty {
-            onChange(true)
+            notify(true)
         } else {
-            onChange(false)
+            notify(false)
             Task {
                 for read in reads { await read.value }
-                if !isStopped { onChange(true) }
+                if !isStopped { notify(true) }
             }
         }
     }
@@ -93,7 +95,7 @@ final class Collector {
         guard hasDetected, !isStopped else { return }
         applyProviders()
         if isEnabled { readAll(.manual, only: id) }
-        onChange(false)
+        notify(false)
     }
 
     func beat() {
@@ -101,7 +103,7 @@ final class Collector {
         schedule.nextBeat()
         if schedule.beat.isMultiple(of: 2) { scan() }
         readAll(.beat)
-        onChange(false)
+        notify(false)
     }
 
     /// Reads in progress are left alone: their time limit counts sleep, so they end right after waking.
@@ -120,7 +122,7 @@ final class Collector {
             schedule.restartBeats()
             scan()
             readAll(.wake)
-            onChange(false)
+            notify(false)
             startBeats()
         }
     }
@@ -131,6 +133,11 @@ final class Collector {
         pathRead?.cancel()
         running.values.forEach { $0.cancel() }
         running = [:]
+    }
+
+    private func notify(_ isManualRefresh: Bool) {
+        changedAt = .now
+        onChange(isManualRefresh)
     }
 
     private func startBeats() {
@@ -203,7 +210,7 @@ final class Collector {
                 log("\(id) read failed")
             }
             store.apply(result ?? .failure, to: id)
-            onChange(false)
+            notify(false)
         }
     }
 
