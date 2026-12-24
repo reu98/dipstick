@@ -46,6 +46,7 @@ struct WidgetContentView: View {
             }
         }
         .foregroundStyle(Palette.primary)
+        .widgetURL(URL(string: "dipstick://settings"))
     }
 
     private var spacing: CGFloat {

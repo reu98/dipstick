@@ -173,9 +173,7 @@ private nonisolated struct Builder {
         case .ok:
             return nil
         case .stale:
-            guard let readAt = provider.readAt else { return nil }
-            let today = calendar.isDate(readAt, inSameDayAs: now)
-            return "as of " + format(readAt, today ? "HH:mm" : "EEE HH:mm")
+            return provider.readAt.map { WidgetContent.asOf($0, now: now, calendar: calendar) }
         case .error, .unavailable:
             return provider.reason
         }
@@ -243,6 +241,17 @@ private nonisolated struct Builder {
     }
 
     private func format(_ date: Date, _ pattern: String) -> String {
+        WidgetContent.format(date, pattern, calendar: calendar)
+    }
+}
+
+nonisolated extension WidgetContent {
+    /// Names the time of an old reading, with the day when it was not today.
+    static func asOf(_ readAt: Date, now: Date, calendar: Calendar = .current) -> String {
+        "as of " + format(readAt, calendar.isDate(readAt, inSameDayAs: now) ? "HH:mm" : "EEE HH:mm", calendar: calendar)
+    }
+
+    fileprivate static func format(_ date: Date, _ pattern: String, calendar: Calendar) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = calendar.timeZone

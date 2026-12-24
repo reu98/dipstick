@@ -1,12 +1,17 @@
-import Foundation
+import AppKit
 import WidgetKit
 
 final class AppController {
-    private var store = QuotaStore()
+    let collector = Collector {
+        let result = await LoginShell.read()
+        EventLog.write("login shell run \(result.succeeded ? "succeeded" : "failed, searching common directories")")
+        return result.directories
+    }
+    private var sample: QuotaStore?
+    private var found: Set<String> = []
     private var statuses: [String: QuotaProvider.Status] = [:]
     private var activity: NSObjectProtocol?
     private var policy = ReloadPolicy()
-    private var tick: Timer?
     private var delayedRequest: Timer?
     private var watcher: DispatchSourceFileSystemObject?
     private var handledRequest = Date.distantPast
@@ -19,17 +24,36 @@ final class AppController {
         )
         // A request left from before is covered by the write below.
         handledRequest = GroupContainer.shared?.refreshRequest(newerThan: .distantPast) ?? .distantPast
-        publish()
-        watchRefreshRequests()
-        tick = Timer.scheduledTimer(withTimeInterval: 5 * 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.publish() }
+        collector.log = { EventLog.write($0) }
+        collector.onChange = { [weak self] isManualRefresh in
+            self?.logProviderChanges()
+            self?.publish(userRefresh: isManualRefresh)
         }
+        watchRefreshRequests()
+        watchSleep()
+        Task {
+            await collector.launch()
+            // One that arrived while the shell was being read.
+            handleRefreshRequest()
+        }
+    }
+
+    func refreshNow() {
+        sample = nil
+        Task { await collector.refresh(rereadPath: true) }
+    }
+
+    /// Ends every timer and child process. The snapshot stays.
+    func stop() {
+        collector.stop()
+        delayedRequest?.invalidate()
+        watcher?.cancel()
     }
 
     #if DEBUG
     func load(_ sample: SampleReadings) {
         // A fresh store, or an older reading in the sample would not replace the previous one.
-        store = sample.store(at: .now)
+        self.sample = sample.store(at: .now)
         publish()
     }
     #endif
@@ -49,16 +73,31 @@ final class AppController {
         watcher = source
     }
 
+    private func watchSleep() {
+        // These are posted to the workspace's own center, not the default one.
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [collector] _ in
+            MainActor.assumeIsolated { collector.sleep() }
+        }
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [collector] _ in
+            MainActor.assumeIsolated { collector.wake() }
+        }
+    }
+
     private func handleRefreshRequest() {
+        // Left unhandled until there is something to refresh.
+        guard collector.hasDetected else { return }
         // Our own snapshot writes land here too; only a newer request counts.
         guard let request = GroupContainer.shared?.refreshRequest(newerThan: handledRequest) else { return }
         handledRequest = request
         EventLog.write("refresh requested")
-        publish(userRefresh: true)
+        sample = nil
+        Task { await collector.refresh(rereadPath: false) }
     }
 
     private func publish(userRefresh: Bool = false) {
-        let snapshot = store.snapshot(at: .now)
+        guard collector.hasDetected else { return }
+        let snapshot = (sample ?? collector.store).snapshot(at: .now)
         logStatusChanges(in: snapshot)
         do {
             guard let container = GroupContainer.shared else { throw CocoaError(.fileNoSuchFile) }
@@ -84,6 +123,13 @@ final class AppController {
                 MainActor.assumeIsolated { self?.publish() }
             }
         }
+    }
+
+    private func logProviderChanges() {
+        let current = Set(collector.detected.keys)
+        for id in current.subtracting(found).sorted() { EventLog.write("\(id) found") }
+        for id in found.subtracting(current).sorted() { EventLog.write("\(id) gone") }
+        found = current
     }
 
     private func logStatusChanges(in snapshot: Snapshot) {

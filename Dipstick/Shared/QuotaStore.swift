@@ -5,10 +5,22 @@ nonisolated struct ProviderSource: Equatable {
     let name: String
     /// How long a reading stays fresh.
     let freshness: TimeInterval
+    /// Beats from one read to the next; nil when the provider is not read on beats.
+    var beatsPerRead: Int? = nil
+    /// Least time between the starts of two scheduled reads.
+    var routineGap: TimeInterval? = nil
+    /// Least time between a read and one the user asked for, or one at launch.
+    var manualGap: TimeInterval? = nil
 
     static let claude = ProviderSource(id: "claude", name: "Claude", freshness: 30 * 60)
-    static let codex = ProviderSource(id: "codex", name: "Codex", freshness: 12 * 60)
-    static let agy = ProviderSource(id: "agy", name: "Antigravity", freshness: 25 * 60)
+    static let codex = ProviderSource(id: "codex", name: "Codex", freshness: 12 * 60, beatsPerRead: 1)
+    static let agy = ProviderSource(
+        id: "agy", name: "Antigravity", freshness: 25 * 60,
+        beatsPerRead: 2, routineGap: 10 * 60, manualGap: 60
+    )
+
+    /// In display order.
+    static let all = [claude, codex, agy]
 }
 
 nonisolated enum ReadResult: Equatable {
