@@ -12,13 +12,17 @@ nonisolated enum ChildProcess {
     // Bounds the memory a runaway command can take, and the final drain when a background job keeps writing.
     private static let outputLimit = 4_000_000
 
-    /// `input` is a pipe this process holds open and never writes to; nil is `/dev/null`.
+    /// `input` is a pipe this process holds open, and only the caller writes to or closes; nil is `/dev/null`.
+    ///
+    /// `onLine` gets each complete line of output on the reading queue, then nil once when the output ends,
+    /// which can be before the process does.
     static func run(
         _ path: String,
         arguments: [String] = [],
         searchPath: [String]? = nil,
         input: Pipe? = Pipe(),
-        timeLimit: Duration? = nil
+        timeLimit: Duration? = nil,
+        onLine: (@Sendable (Data?) -> Void)? = nil
     ) async throws -> Output {
         let process = Process()
         process.executableURL = URL(filePath: path)
@@ -49,15 +53,29 @@ nonisolated enum ChildProcess {
                 _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL) | O_NONBLOCK)
                 let received = Received()
                 let source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
+                @Sendable func deliverLines() {
+                    guard let onLine else { return }
+                    while let end = received.data[received.lineStart...].firstIndex(of: UInt8(ascii: "\n")) {
+                        onLine(received.data.subdata(in: received.lineStart..<end))
+                        received.lineStart = end + 1
+                    }
+                }
+                @Sendable func finish() {
+                    source.cancel()
+                    guard !received.isFinished else { return }
+                    received.isFinished = true
+                    onLine?(nil)
+                }
                 @Sendable func drain() {
                     var buffer = [UInt8](repeating: 0, count: 65_536)
                     while received.data.count < outputLimit {
                         let count = read(descriptor, &buffer, buffer.count)
-                        if count == 0 { source.cancel() }
+                        if count == 0 { finish() }
                         guard count > 0 else { return }
                         received.data.append(contentsOf: buffer[..<count])
+                        deliverLines()
                     }
-                    source.cancel()
+                    finish()
                 }
                 source.setEventHandler { drain() }
                 // Keeps the descriptor open for as long as the source watches it.
@@ -66,7 +84,7 @@ nonisolated enum ChildProcess {
                 process.terminationHandler = { process in
                     queue.async {
                         if !source.isCancelled { drain() }
-                        source.cancel()
+                        finish()
                         if let reason = child.reason {
                             continuation.resume(throwing: reason)
                         } else {
@@ -90,6 +108,8 @@ nonisolated enum ChildProcess {
     /// Touched only on the reading queue.
     private final class Received: @unchecked Sendable {
         var data = Data()
+        var lineStart = 0
+        var isFinished = false
     }
 
     private final class Child: @unchecked Sendable {

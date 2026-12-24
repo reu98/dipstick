@@ -2,11 +2,14 @@ import AppKit
 import WidgetKit
 
 final class AppController {
-    let collector = Collector {
-        let result = await LoginShell.read()
-        EventLog.write("login shell run \(result.succeeded ? "succeeded" : "failed, searching common directories")")
-        return result.directories
-    }
+    let collector = Collector(
+        readDirectories: {
+            let result = await LoginShell.read()
+            EventLog.write("login shell run \(result.succeeded ? "succeeded" : "failed, searching common directories")")
+            return result.directories
+        },
+        sources: [ProviderSource.codex.id: CodexSource.read]
+    )
     private var sample: QuotaStore?
     private var found: Set<String> = []
     private var statuses: [String: QuotaProvider.Status] = [:]

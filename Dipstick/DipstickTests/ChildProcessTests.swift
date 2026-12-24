@@ -80,6 +80,58 @@ struct ChildProcessTests {
         #expect(text(output) == "/one:/two")
     }
 
+    /// Lines in the order they arrived, with nil for the end of output.
+    private final class Lines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var received: [String?] = []
+
+        var all: [String?] { lock.withLock { received } }
+        func add(_ line: Data?) { lock.withLock { received.append(line.map { String(decoding: $0, as: UTF8.self) }) } }
+
+        func waitFor(_ count: Int) async throws {
+            for _ in 0..<500 where all.count < count { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(all.count >= count)
+        }
+    }
+
+    @Test(arguments: [
+        ("printf o; sleep 0.2; printf 'ne\\n'", ["one"]),
+        ("printf 'one\\ntwo\\n\\nthree\\npartial'", ["one", "two", "", "three"]),
+        ("echo last; exit 1", ["last"]),
+    ])
+    func eachCompleteLineThenNil(script: String, expected: [String]) async throws {
+        let lines = Lines()
+        _ = try await ChildProcess.run("/bin/sh", arguments: ["-c", script], timeLimit: .seconds(10)) { lines.add($0) }
+        #expect(lines.all == expected + [nil])
+    }
+
+    @Test func nilArrivesOnceWhileTheProcessStaysAlive() async throws {
+        let lines = Lines()
+        let task = Task {
+            try await ChildProcess.run("/bin/sh", arguments: ["-c", "echo one; exec >&-; sleep 30"]) { lines.add($0) }
+        }
+        try await lines.waitFor(2)
+        #expect(lines.all == ["one", nil])
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(lines.all == ["one", nil])
+    }
+
+    @Test func aScriptAnswersWhatIsWrittenToItsInput() async throws {
+        let input = Pipe(), lines = Lines()
+        let task = Task {
+            try await ChildProcess.run(
+                "/bin/sh", arguments: ["-c", "while read -r line; do echo \"got $line\"; done"],
+                input: input, timeLimit: .seconds(10)
+            ) { lines.add($0) }
+        }
+        try input.fileHandleForWriting.write(contentsOf: Data("ping\n".utf8))
+        try await lines.waitFor(1)
+        #expect(lines.all == ["got ping"])
+        try input.fileHandleForWriting.close()
+        #expect(try await task.value.status == 0)
+    }
+
     @Test func childReadingItsInputEndsWhenTheAppsEndCloses() async throws {
         let input = Pipe()
         let task = Task {
