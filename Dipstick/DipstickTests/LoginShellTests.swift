@@ -16,7 +16,7 @@ struct LoginShellTests {
         #expect(result == LoginShell.Result(directories: ["/a", "/b"], succeeded: true))
     }
 
-    @Test(arguments: ["echo /a:/b", "PATH=/a; eval \"$2\"; exit 1", "exit 1"])
+    @Test(arguments: ["echo /a:/b", "PATH=; eval \"$2\"", "PATH=/a; eval \"$2\"; exit 1", "exit 1"])
     func failureUsesTheFallback(body: String) async throws {
         #expect(try await read(body) == LoginShell.Result(directories: fallback, succeeded: false))
     }

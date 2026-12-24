@@ -30,7 +30,8 @@ nonisolated enum LoginShell {
             let parts = String(decoding: output.data, as: UTF8.self).components(separatedBy: marker)
             if parts.count >= 3 {
                 let path = parts[parts.count - 2].trimmingCharacters(in: .newlines)
-                return Result(directories: path.split(separator: ":").map(String.init), succeeded: true)
+                let directories = path.split(separator: ":").map(String.init)
+                if !directories.isEmpty { return Result(directories: directories, succeeded: true) }
             }
         }
         return Result(directories: fallback, succeeded: false)
