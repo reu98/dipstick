@@ -60,7 +60,7 @@ nonisolated struct ClaudeSetup: Sendable {
         try check(edited, against: settings.object)
 
         if let original = settings.original {
-            try replace(backupFile, with: original, mode: settings.mode)
+            try replace(backupFile, with: original, mode: 0o600)
         }
         try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
         let empty = Data("{}".utf8)

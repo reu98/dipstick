@@ -59,13 +59,14 @@ struct ClaudeSetupTests {
         defer { box.remove() }
         try files.setAttributes([.posixPermissions: 0o640], ofItemAtPath: box.settings.path)
         try box.write("older", to: box.backup)
+        try files.setAttributes([.posixPermissions: 0o644], ofItemAtPath: box.backup.path)
         #expect(!box.setup.isInPlace)
         try box.setup.install()
         #expect(box.setup.isInPlace)
         #expect(try box.text() == Self.sample.replacingOccurrences(of: "\"echo mine\"", with: "\"\(box.setup.command.replacingOccurrences(of: #"\"#, with: #"\\"#))\""))
         #expect(try box.mode(box.settings) == 0o640)
         #expect(try box.text(box.backup) == Self.sample)
-        #expect(try box.mode(box.backup) == 0o640)
+        #expect(try box.mode(box.backup) == 0o600)
         #expect(try box.entry() == ["statusLine": ["type": "command", "command": "echo mine"]])
         #expect(try box.mode(box.record) == 0o600)
         #expect(try Data(contentsOf: box.helper) == Data(contentsOf: box.setup.bundledHelper))
@@ -77,8 +78,12 @@ struct ClaudeSetupTests {
         defer { box.remove() }
         let target = box.directory.url.appending(path: "real.json")
         try box.write("{}", to: target)
+        try files.setAttributes([.posixPermissions: 0o644], ofItemAtPath: target.path)
         try files.createSymbolicLink(at: box.settings, withDestinationURL: target)
         try box.setup.install()
+        #expect(try box.mode(box.backup) == 0o600)
+        #expect(try box.text(box.backup) == "{}")
+        #expect(try box.mode(target) == 0o644)
         #expect(try files.destinationOfSymbolicLink(atPath: box.settings.path) == target.path)
         #expect(try box.object(target)["statusLine"] as? [String: String] == box.ours)
     }
