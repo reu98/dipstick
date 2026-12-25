@@ -9,7 +9,7 @@ nonisolated(unsafe) var group = pid_t()
 let input = (try? FileHandle.standardInput.readToEnd()) ?? Data()
 let directory = (Bundle.main.executableURL ?? URL(filePath: CommandLine.arguments[0])).deletingLastPathComponent()
 let payload = object(input)
-save(payload?["rate_limits"] as? [String: Any])
+track(payload) { isCurrent in save(payload?["rate_limits"] as? [String: Any], isCurrent: isCurrent) }
 write(previousOutput() ?? Data((defaultLine(payload) + "\n").utf8), to: STDOUT_FILENO)
 exit(0)
 
@@ -17,11 +17,34 @@ func object(_ data: Data) -> [String: Any]? {
     (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
 }
 
-/// Every session reports its own last numbers, an idle one old ones, and the input does not say how old.
-/// Use only grows within a window, so per window the later reset wins, then the higher use.
-// shortcut: an early reset that keeps `resets_at` stays hidden until then; track each session's answers if that happens.
-// shortcut: no lock, so of two runs at once the older may win; the next run of the newer session restores it.
-func save(_ limits: [String: Any]?) {
+/// Calls `save` with whether the session called the API since its last run, which makes the numbers it reports current.
+/// Nil when that is unknown, as on a session's first run. The lock also keeps runs at once from overwriting each other's numbers.
+func track(_ payload: [String: Any]?, _ save: (_ isCurrent: Bool?) -> Void) {
+    guard let session = payload?["session_id"] as? String,
+          let spent = number((payload?["cost"] as? [String: Any])?["total_api_duration_ms"])
+    else { return save(nil) }
+    let descriptor = open(directory.appending(path: "claude-sessions.json").path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+    guard descriptor >= 0 else { return save(nil) }
+    // Closing the file, also by exiting, releases the lock.
+    let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    guard flock(descriptor, LOCK_EX) == 0 else { return save(nil) }
+    let now = Date.now.timeIntervalSince1970
+    var sessions = (try? file.readToEnd()).flatMap(object) ?? [:]
+    let last = number((sessions[session] as? [String: Any])?["api_ms"])
+    save(last.map { spent > $0 })
+    // After `save`: a run cancelled in between only makes the next one save the same numbers again.
+    guard spent != last else { return }
+    sessions[session] = ["api_ms": spent, "seen_at": Int(now)]
+    sessions = sessions.filter { number(($0.value as? [String: Any])?["seen_at"]).map { $0 > now - 8 * 86400 } ?? false }
+    guard let data = try? JSONSerialization.data(withJSONObject: sessions) else { return }
+    // In place: a replaced file would take the lock with it. A partial file reads as empty.
+    guard (try? file.truncate(atOffset: 0)) != nil else { return }
+    try? file.write(contentsOf: data)
+}
+
+/// Current numbers win; repeated ones only fill a window that has none. When it is unknown which they are,
+/// the later reset wins per window, then the higher use, as use mostly grows within a window.
+func save(_ limits: [String: Any]?, isCurrent: Bool?) {
     guard var limits else { return }
     let file = directory.appending(path: "claude.json")
     let previous = (try? Data(contentsOf: file)).flatMap(object)?["rate_limits"] as? [String: Any]
@@ -30,7 +53,7 @@ func save(_ limits: [String: Any]?) {
     for name in ["five_hour", "seven_day"] {
         let kept = window(previous?[name], at: now)
         if let given = window(limits[name], at: now),
-           kept.map({ (given.resets, given.used) > ($0.resets, $0.used) }) ?? true {
+           kept.map({ isCurrent ?? ((given.resets, given.used) > ($0.resets, $0.used)) }) ?? true {
             isNew = true
         } else {
             limits[name] = kept == nil ? nil : previous?[name]
@@ -43,7 +66,7 @@ func save(_ limits: [String: Any]?) {
 }
 
 /// Nil also for a window past its reset: it would pass for a current one under a newer `updated_at`.
-/// Nil too for a reset more than 8 days away: the later reset wins in `save`, so a wrong one would hide every correct report.
+/// Nil too for a reset more than 8 days away: the later reset may win in `save`, so a wrong one would hide correct reports.
 func window(_ value: Any?, at now: Double) -> (resets: Double, used: Double)? {
     guard let window = value as? [String: Any],
           let resets = number(window["resets_at"]), let used = number(window["used_percentage"]),

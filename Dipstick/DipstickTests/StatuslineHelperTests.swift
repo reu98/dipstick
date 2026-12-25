@@ -179,6 +179,58 @@ struct StatuslineHelperTests {
         try expectSaved(helper, Self.payload((2, Self.later), (59, Self.later)))
     }
 
+    private static func report(_ session: String, api: Int, week: Int?) -> String {
+        let limits = week.map { "," + payload(nil, ($0, later)).dropFirst().dropLast() } ?? ""
+        return #"{"session_id":"\#(session)","cost":{"total_api_duration_ms":\#(api)}\#(limits)}"#
+    }
+
+    @Test func anEarlyResetIsSavedAndIdleSessionsDoNotUndoIt() throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        _ = try helper.run(Self.report("idle", api: 100, week: 72))
+        _ = try helper.run(Self.report("active", api: 100, week: 72))
+        _ = try helper.run(Self.report("active", api: 200, week: 0))
+        _ = try helper.run(Self.report("idle", api: 100, week: 72))
+        try expectSaved(helper, Self.payload(nil, (0, Self.later)))
+        _ = try helper.run(Self.report("active", api: 300, week: 1))
+        _ = try helper.run(Self.report("active", api: 400, week: 0))
+        _ = try helper.run(Self.report("active", api: 400, week: 0))
+        try expectSaved(helper, Self.payload(nil, (0, Self.later)))
+    }
+
+    @Test func aRepeatedReportDoesNotReplaceCurrentNumbers() throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        _ = try helper.run(Self.report("idle", api: 100, week: 10))
+        _ = try helper.run(Self.report("active", api: 100, week: 20))
+        _ = try helper.run(Self.report("idle", api: 100, week: 10))
+        // Less time than before, as after a resume, does not show an API call either.
+        _ = try helper.run(Self.report("idle", api: 50, week: 10))
+        try expectSaved(helper, Self.payload(nil, (20, Self.later)))
+        _ = try helper.run(Self.report("idle", api: 60, week: 10))
+        try expectSaved(helper, Self.payload(nil, (10, Self.later)))
+    }
+
+    @Test func theFirstNumbersOfANewSessionAreCurrent() throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        _ = try helper.run(Self.payload(nil, (72, Self.later)))
+        _ = try helper.run(Self.report("new", api: 0, week: nil))
+        try expectSaved(helper, Self.payload(nil, (72, Self.later)))
+        _ = try helper.run(Self.report("new", api: 100, week: 0))
+        try expectSaved(helper, Self.payload(nil, (0, Self.later)))
+    }
+
+    @Test func sessionsNotSeenForLongAreForgotten() throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        let sessions = helper.home.appending(path: "claude-sessions.json")
+        try Data(#"{"old":{"api_ms":1,"seen_at":5},"broken":7}"#.utf8).write(to: sessions)
+        _ = try helper.run(Self.report("new", api: 100, week: 1))
+        let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: sessions)) as? [String: Any]
+        #expect(saved.map { Array($0.keys) } == ["new"])
+    }
+
     @Test func aSavedWindowPastItsResetIsDropped() throws {
         let helper = try Helper()
         defer { helper.remove() }
