@@ -11,6 +11,8 @@ nonisolated struct ClaudeSetup: Sendable {
     var configDirectory: URL
     let dataDirectory: URL
     let bundledHelper: URL
+    /// Its setup may be from before commands named their directory, so the record does not list it.
+    var unlistedDirectory = defaultConfigDirectory
 
     static var defaultConfigDirectory: URL { .homeDirectory.appending(path: ".claude") }
 
@@ -29,7 +31,15 @@ nonisolated struct ClaudeSetup: Sendable {
     private var helperFile: URL { dataDirectory.appending(path: "claude-statusline") }
 
     /// Quoted for the shell: the path contains a space.
-    var command: String { "'" + helperFile.path.replacingOccurrences(of: "'", with: #"'\''"#) + "'" }
+    private var helperCommand: String { "'" + helperFile.path.replacingOccurrences(of: "'", with: #"'\''"#) + "'" }
+    /// Names the record of this directory, so that each one keeps its own previous status line.
+    var command: String { helperCommand + " " + Self.recordName(configDirectory.path) }
+
+    /// The path in characters that the shell leaves alone.
+    private static func recordName(_ path: String) -> String {
+        let plain = CharacterSet(charactersIn: "/-._0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        return path.addingPercentEncoding(withAllowedCharacters: plain) ?? path
+    }
 
     var isInPlace: Bool {
         guard let settings = try? readSettings() else { return false }
@@ -53,8 +63,11 @@ nonisolated struct ClaudeSetup: Sendable {
             try replace(backupFile, with: original, mode: settings.mode)
         }
         try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
-        let record = previous.map { Data(#"{"statusLine":"#.utf8) + $0 + Data("}".utf8) } ?? Data("{}".utf8)
-        try replace(recordFile, with: record, mode: 0o600)
+        let empty = Data("{}".utf8)
+        var record = try (try? JSONObjectText(contents(of: recordFile) ?? empty)) ?? JSONObjectText(empty)
+        let entry = previous.map { Data(#"{"statusLine":"#.utf8) + $0 + Data("}".utf8) } ?? empty
+        try record.set(Self.recordName(configDirectory.path), to: entry)
+        try replace(recordFile, with: record.data, mode: 0o600)
         try copyHelper()
         try beforeWrite()
         try write(edited, over: settings)
@@ -62,11 +75,18 @@ nonisolated struct ClaudeSetup: Sendable {
 
     func remove(beforeWrite: () throws -> Void = {}) throws {
         let settings = try readSettings()
-        guard isInPlace(settings.object) else { return }
+        guard let command = ownCommand(settings.object) else { return }
         var edited = settings.object
+        let record: JSONObjectText
         do {
-            let record = try JSONObjectText(Data(contentsOf: recordFile))
-            if let previous = try record.value(of: "statusLine") {
+            record = try JSONObjectText(Data(contentsOf: recordFile))
+            var entry = record
+            if command != helperCommand {
+                guard let named = try record.value(of: String(command.dropFirst(helperCommand.count + 1)))
+                else { throw JSONObjectText.Refused() }
+                entry = try JSONObjectText(named)
+            }
+            if let previous = try entry.value(of: "statusLine") {
                 try edited.set("statusLine", to: previous)
             } else {
                 try edited.remove("statusLine")
@@ -78,8 +98,20 @@ nonisolated struct ClaudeSetup: Sendable {
         try check(edited, against: settings.object)
         try beforeWrite()
         try write(edited, over: settings)
-        // Already gone is fine: the settings no longer point at it.
-        try? FileManager.default.removeItem(at: helperFile)
+        // Already gone is fine: no settings point at it.
+        if !isUsedElsewhere(record) { try? FileManager.default.removeItem(at: helperFile) }
+    }
+
+    /// Whether other settings point at the helper, or cannot be read to tell.
+    private func isUsedElsewhere(_ record: JSONObjectText) -> Bool {
+        let names = (try? JSONSerialization.jsonObject(with: record.data) as? [String: Any])?.keys.map(\.self) ?? []
+        let listed = names.filter { $0.hasPrefix("/") }.compactMap(\.removingPercentEncoding).map { URL(filePath: $0) }
+        return (listed + [unlistedDirectory]).contains { directory in
+            var other = self
+            other.configDirectory = directory
+            guard let settings = try? other.readSettings() else { return true }
+            return other.isInPlace(settings.object)
+        }
     }
 
     /// Brings the copy up to date with the app, only while Claude Code uses it.
@@ -136,11 +168,20 @@ nonisolated struct ClaudeSetup: Sendable {
         }
     }
 
-    private func isInPlace(_ settings: JSONObjectText) -> Bool {
+    private func isInPlace(_ settings: JSONObjectText) -> Bool { ownCommand(settings) != nil }
+
+    /// The command in the settings if setup wrote it. It may name another directory: a folder can be moved, copied or linked.
+    private func ownCommand(_ settings: JSONObjectText) -> String? {
         guard let value = try? settings.value(of: "statusLine"),
-              let line = try? JSONSerialization.jsonObject(with: value) as? [String: Any]
-        else { return false }
-        return line["type"] as? String == "command" && line["command"] as? String == command
+              let line = try? JSONSerialization.jsonObject(with: value) as? [String: Any],
+              line["type"] as? String == "command", let command = line["command"] as? String
+        else { return nil }
+        if command == helperCommand { return command }
+        guard command.hasPrefix(helperCommand + " /"),
+              let path = command.dropFirst(helperCommand.count + 1).removingPercentEncoding,
+              command == helperCommand + " " + Self.recordName(path)
+        else { return nil }
+        return command
     }
 
     /// The previous object with only its command replaced, if it was a usable one.

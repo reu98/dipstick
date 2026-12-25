@@ -17,7 +17,8 @@ struct ClaudeSetupTests {
             setup = ClaudeSetup(
                 configDirectory: config,
                 dataDirectory: directory.url.appending(path: "Application Support/it's Dipstick"),
-                bundledHelper: directory.url.appending(path: "helper")
+                bundledHelper: directory.url.appending(path: "helper"),
+                unlistedDirectory: directory.url.appending(path: "unlisted")
             )
             if let settings { try write(settings) }
         }
@@ -34,6 +35,11 @@ struct ClaudeSetupTests {
         }
         func mode(_ url: URL) throws -> Int {
             try #require(try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int)
+        }
+        /// The previous status line saved for this configuration directory.
+        func entry() throws -> NSDictionary {
+            let name = String(try #require(setup.command.split(separator: " ").last))
+            return try #require(try object(record)[name] as? NSDictionary)
         }
         func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
         func remove() { directory.remove() }
@@ -60,7 +66,7 @@ struct ClaudeSetupTests {
         #expect(try box.mode(box.settings) == 0o640)
         #expect(try box.text(box.backup) == Self.sample)
         #expect(try box.mode(box.backup) == 0o640)
-        #expect(try box.text(box.record) == #"{"statusLine":{"type": "command", "command": "echo mine"}}"#)
+        #expect(try box.entry() == ["statusLine": ["type": "command", "command": "echo mine"]])
         #expect(try box.mode(box.record) == 0o600)
         #expect(try Data(contentsOf: box.helper) == Data(contentsOf: box.setup.bundledHelper))
         #expect(try box.mode(box.helper) == 0o755)
@@ -81,7 +87,7 @@ struct ClaudeSetupTests {
         let box = try Sandbox(settings: "{\"a\":1}")
         defer { box.remove() }
         try box.setup.install()
-        #expect(try box.text(box.record) == "{}")
+        #expect(try box.entry() == [:])
         #expect(try box.object()["a"] as? Int == 1)
         #expect(try box.object()["statusLine"] as? [String: String] == box.ours)
     }
@@ -92,7 +98,7 @@ struct ClaudeSetupTests {
         try box.setup.install()
         #expect(try box.object() == ["statusLine": box.ours])
         #expect(!box.exists(box.backup))
-        #expect(try box.text(box.record) == "{}")
+        #expect(try box.entry() == [:])
     }
 
     @Test func theCommandRunsInTheShell() throws {
@@ -198,7 +204,7 @@ struct ClaudeSetupTests {
         defer { box.remove() }
         try box.setup.install()
         #expect(try box.object()["statusLine"] as? [String: String] == box.ours)
-        #expect(try box.text(box.record) == "{\"statusLine\":\(previous)}")
+        #expect(try box.text(box.record).hasSuffix(":{\"statusLine\":\(previous)}}"))
     }
 
     @Test func aStatusLineChangedByHandIsRecordedByTheNextInstall() throws {
@@ -208,7 +214,7 @@ struct ClaudeSetupTests {
         try box.write(#"{"statusLine":{"type":"command","command":"echo hand"}}"#)
         #expect(!box.setup.isInPlace)
         try box.setup.install()
-        #expect(try box.text(box.record) == #"{"statusLine":{"type":"command","command":"echo hand"}}"#)
+        #expect(try box.entry() == ["statusLine": ["type": "command", "command": "echo hand"]])
     }
 
     @Test(arguments: JSONObjectTextTests.samples, [nil, #"{"type": "command", "command": "echo mine", "padding": 2}"#, "7"])
@@ -281,6 +287,58 @@ struct ClaudeSetupTests {
             == "\(box.settings.path) changed during setup. Try again.")
         #expect(try box.text() == "{}")
         #expect(box.exists(box.helper))
+    }
+
+    @Test func eachDirectoryKeepsItsOwnPreviousStatusLine() throws {
+        let box = try Sandbox(settings: Self.sample)
+        defer { box.remove() }
+        var other = box
+        other.setup.configDirectory = box.directory.url.appending(path: "it's $HOME; é%20")
+        try files.createDirectory(at: other.setup.configDirectory, withIntermediateDirectories: true)
+        let otherSettings = Self.sample.replacingOccurrences(of: "echo mine", with: "echo other")
+        try other.write(otherSettings)
+
+        try box.setup.install()
+        try other.setup.install()
+        #expect(try box.entry() == ["statusLine": ["type": "command", "command": "echo mine"]])
+        #expect(try other.entry() == ["statusLine": ["type": "command", "command": "echo other"]])
+        try other.setup.remove()
+        #expect(try other.text() == otherSettings)
+        #expect(box.setup.isInPlace)
+        #expect(box.exists(box.helper))
+        try box.setup.remove()
+        #expect(try box.text() == Self.sample)
+        #expect(!box.exists(box.helper))
+    }
+
+    @Test func theHelperStaysWhileOtherSettingsCannotBeRead() throws {
+        let box = try Sandbox(settings: Self.sample)
+        defer { box.remove() }
+        try files.createDirectory(at: box.setup.unlistedDirectory, withIntermediateDirectories: true)
+        try box.write("{,}", to: box.setup.unlistedDirectory.appending(path: "settings.json"))
+        try box.setup.install()
+        try box.setup.remove()
+        #expect(box.exists(box.helper))
+    }
+
+    @Test func aSetupWithoutADirectoryNameStillWorks() throws {
+        let box = try Sandbox(settings: Self.sample)
+        defer { box.remove() }
+        var old = box
+        old.setup.configDirectory = box.setup.unlistedDirectory
+        try files.createDirectory(at: old.setup.configDirectory, withIntermediateDirectories: true)
+        try files.createDirectory(at: box.setup.dataDirectory, withIntermediateDirectories: true)
+        let command = String(box.setup.command.prefix(upTo: try #require(box.setup.command.range(of: " /", options: .backwards)).lowerBound))
+        try JSONSerialization.data(withJSONObject: ["statusLine": ["type": "command", "command": command]]).write(to: old.settings)
+        try box.write(#"{"statusLine":{"type":"command","command":"echo old"}}"#, to: box.record)
+        #expect(old.setup.isInPlace)
+
+        try box.setup.install()
+        try box.setup.remove()
+        #expect(box.exists(box.helper))
+        try old.setup.remove()
+        #expect(try old.object() == ["statusLine": ["type": "command", "command": "echo old"]])
+        #expect(!box.exists(box.helper))
     }
 
     @Test func removalWhenNotInPlaceDoesNothing() throws {

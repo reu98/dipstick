@@ -29,9 +29,10 @@ struct StatuslineHelperTests {
             try JSONSerialization.data(withJSONObject: record).write(to: home.appending(path: "claude-setup.json"))
         }
 
-        func start(_ input: Data, environment: [String: String] = [:]) throws -> (Process, Pipe) {
+        func start(_ input: Data, arguments: [String] = [], environment: [String: String] = [:]) throws -> (Process, Pipe) {
             let process = Process()
             process.executableURL = url
+            process.arguments = arguments
             process.currentDirectoryURL = home
             var variables = ProcessInfo.processInfo.environment
             variables["DIPSTICK_STATUSLINE"] = nil
@@ -46,8 +47,8 @@ struct StatuslineHelperTests {
         }
 
         /// The output, after checking that the helper exited with 0.
-        func run(_ input: Data, environment: [String: String] = [:]) throws -> String {
-            let (process, stdout) = try start(input, environment: environment)
+        func run(_ input: Data, arguments: [String] = [], environment: [String: String] = [:]) throws -> String {
+            let (process, stdout) = try start(input, arguments: arguments, environment: environment)
             let output = try stdout.fileHandleForReading.readToEnd() ?? Data()
             process.waitUntilExit()
             #expect(process.terminationReason == .exit)
@@ -259,6 +260,17 @@ struct StatuslineHelperTests {
         defer { helper.remove() }
         try Data(record.utf8).write(to: helper.home.appending(path: "claude-setup.json"))
         #expect(try helper.run("{}") == "Dipstick\n")
+    }
+
+    @Test func theArgumentChoosesThePreviousCommand() throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        let record = #"{"statusLine":{"type":"command","command":"echo old"},"/a":{"statusLine":{"type":"command","command":"echo a"}},"/b":{}}"#
+        try Data(record.utf8).write(to: helper.home.appending(path: "claude-setup.json"))
+        #expect(try helper.run("{}") == "old\n")
+        for (name, expected) in [("/a", "a\n"), ("/b", "Dipstick\n"), ("/none", "Dipstick\n")] {
+            #expect(try helper.run(Data("{}".utf8), arguments: [name]) == expected)
+        }
     }
 
     @Test func theCommandDoesNotRunInsideItself() throws {

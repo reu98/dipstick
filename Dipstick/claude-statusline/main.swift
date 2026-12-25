@@ -61,7 +61,10 @@ func number(_ value: Any?) -> Double? {
 func previousOutput() -> Data? {
     guard ProcessInfo.processInfo.environment["DIPSTICK_STATUSLINE"] == nil,
           let data = try? Data(contentsOf: directory.appending(path: "claude-setup.json")),
-          let line = object(data)?["statusLine"] as? [String: Any],
+          let record = object(data),
+          // Setup names the configuration directory; without a name it is a setup from before there was one record for each.
+          let entry = CommandLine.arguments.count > 1 ? record[CommandLine.arguments[1]] as? [String: Any] : record,
+          let line = entry["statusLine"] as? [String: Any],
           line["type"] as? String == "command",
           let command = line["command"] as? String
     else { return nil }
