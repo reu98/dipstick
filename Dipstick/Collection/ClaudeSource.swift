@@ -35,8 +35,10 @@ nonisolated enum ClaudeSource {
               let saved = try? JSONDecoder().decode(Saved.self, from: data),
               saved.updated_at <= now.timeIntervalSince1970
         else { return .unavailable(reason: "no data yet", groups: []) }
-        func window(_ label: String, _ window: Saved.Window?) -> QuotaWindow {
-            QuotaWindow(
+        func window(_ label: String, _ saved: Saved.Window?) -> QuotaWindow {
+            // Checked here too: an older helper may have saved the file.
+            let window = saved.flatMap { $0.resets_at <= now.timeIntervalSince1970 + 8 * 86400 ? $0 : nil }
+            return QuotaWindow(
                 label: label, remainingPercent: window.map { 100 - $0.used_percentage },
                 resetsAt: window.map { Date(timeIntervalSince1970: $0.resets_at) }, paused: false
             )

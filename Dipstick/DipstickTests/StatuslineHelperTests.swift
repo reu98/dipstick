@@ -75,7 +75,11 @@ struct StatuslineHelperTests {
     @Test func savesTheNumbersAndPrintsTheDefaultLine() throws {
         let helper = try Helper()
         defer { helper.remove() }
-        let input = try fixture("claude-payload")
+        // The helper refuses reset times as far off as the ones in the fixture.
+        let text = String(decoding: try fixture("claude-payload"), as: UTF8.self)
+            .replacingOccurrences(of: "4102444800", with: "\(Self.soon)")
+            .replacingOccurrences(of: "4103049600", with: "\(Self.later)")
+        let input = Data(text.utf8)
         let before = Int(Date.now.timeIntervalSince1970)
         #expect(try helper.run(input) == Self.line)
         let saved = try #require(helper.savedObject)
@@ -187,6 +191,43 @@ struct StatuslineHelperTests {
         let helper = try Helper()
         defer { helper.remove() }
         _ = try helper.run(Self.payload((95, Self.soon - 3601), (59, Self.later)))
+        try expectSaved(helper, Self.payload(nil, (59, Self.later)))
+    }
+
+    /// The helper uses the real clock, so the cases keep 5 minutes from the limit of 8 days.
+    private static let limit = Int(Date.now.timeIntervalSince1970) + 8 * 86400
+
+    private static func report(fiveResets: String, week: Int) -> String {
+        #"{"rate_limits":{"five_hour":{"used_percentage":70,"resets_at":\#(fiveResets)},"seven_day":{"used_percentage":\#(week),"resets_at":\#(later)}}}"#
+    }
+
+    @Test func aResetJustInsideTheLimitIsSaved() throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        _ = try helper.run(Self.payload((63, Self.limit - 300), nil))
+        try expectSaved(helper, Self.payload((63, Self.limit - 300), nil))
+    }
+
+    @Test(arguments: ["\(limit + 300)", "1e300"]) func aResetBeyondTheLimitKeepsTheSavedWindow(resets: String) throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        _ = try helper.run(Self.payload((63, Self.soon), (59, Self.later)))
+        _ = try helper.run(Self.report(fiveResets: resets, week: 60))
+        try expectSaved(helper, Self.payload((63, Self.soon), (60, Self.later)))
+    }
+
+    @Test func aSavedResetBeyondTheLimitIsReplaced() throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        try Data(Self.report(fiveResets: "1e300", week: 59).utf8).write(to: helper.saved)
+        _ = try helper.run(Self.payload((10, Self.soon), (59, Self.later)))
+        try expectSaved(helper, Self.payload((10, Self.soon), (59, Self.later)))
+    }
+
+    @Test func aResetBeyondTheLimitIsNotSavedWithoutASavedFile() throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        _ = try helper.run(Self.report(fiveResets: "1e300", week: 59))
         try expectSaved(helper, Self.payload(nil, (59, Self.later)))
     }
 

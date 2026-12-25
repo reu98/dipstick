@@ -43,10 +43,11 @@ func save(_ limits: [String: Any]?) {
 }
 
 /// Nil also for a window past its reset: it would pass for a current one under a newer `updated_at`.
+/// Nil too for a reset more than 8 days away: the later reset wins in `save`, so a wrong one would hide every correct report.
 func window(_ value: Any?, at now: Double) -> (resets: Double, used: Double)? {
     guard let window = value as? [String: Any],
           let resets = number(window["resets_at"]), let used = number(window["used_percentage"]),
-          resets > now
+          resets > now, resets <= now + 8 * 86400
     else { return nil }
     return (resets, used)
 }
