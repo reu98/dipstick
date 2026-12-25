@@ -6,7 +6,9 @@ struct SettingsView: View {
     let showsInstruction: Bool
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var errorMessage: String?
+    /// Also set after setup and removal, so that the window looks at the files again.
     @State private var becameKeyAt = Date.now
+    @State private var confirmsSetup = false
 
     init(controller: AppController, showsInstruction: Bool, errorMessage: String?) {
         self.controller = controller
@@ -24,6 +26,7 @@ struct SettingsView: View {
             }
             // A reading turns stale with time alone: the beat's change or reopening the window catches it.
             providerList(at: max(collector.changedAt, becameKeyAt))
+            claudeSetupButton(at: max(collector.changedAt, becameKeyAt))
             Divider()
             Toggle("Open at Login", isOn: openAtLogin)
             if loginStatus == .requiresApproval {
@@ -86,6 +89,43 @@ struct SettingsView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The time is only there to have the files read again when it moves.
+    @ViewBuilder
+    private func claudeSetupButton(at _: Date) -> some View {
+        if collector.detected[ProviderSource.claude.id] != nil {
+            if controller.claude.isInPlace {
+                Button("Remove Claude Code Setup") { changeSetup(controller.removeClaudeSetup) }
+            } else {
+                Button("Set Up Claude Code…") { confirmsSetup = true }
+                    .alert("Set up Claude Code?", isPresented: $confirmsSetup) {
+                        Button("Set Up") { changeSetup(controller.setUpClaude) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text(setupExplanation)
+                    }
+            }
+        }
+    }
+
+    private var setupExplanation: String {
+        let settings = controller.claude.settingsFile.path
+        guard FileManager.default.fileExists(atPath: settings) else {
+            return "Dipstick will create \(settings) with only \"statusLine\" in it."
+        }
+        return "Dipstick will change only \"statusLine\" in \(settings) and keep a backup, "
+            + "\(controller.claude.backupFile.lastPathComponent), next to it. Your current status line keeps working."
+    }
+
+    private func changeSetup(_ change: () throws -> Void) {
+        do {
+            try change()
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        becameKeyAt = .now
     }
 
     private func status(of row: QuotaProvider, at now: Date) -> String {

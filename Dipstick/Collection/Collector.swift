@@ -99,6 +99,12 @@ final class Collector {
         notify(false)
     }
 
+    /// Does nothing before the first detection, after `stop()`, or for a provider that is off.
+    func read(_ id: String, because cause: ReadSchedule.Cause) {
+        guard hasDetected, !isStopped else { return }
+        readAll(cause, only: id)
+    }
+
     func beat() {
         guard hasDetected else { return }
         schedule.nextBeat()

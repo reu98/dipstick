@@ -11,8 +11,10 @@ nonisolated struct ProviderSource: Equatable {
     var routineGap: TimeInterval? = nil
     /// Least time between a read and one the user asked for, or one at launch.
     var manualGap: TimeInterval? = nil
+    /// Least time between a read and one caused by a change of what it reads.
+    var changeGap: TimeInterval = 30
 
-    static let claude = ProviderSource(id: "claude", name: "Claude", freshness: 30 * 60)
+    static let claude = ProviderSource(id: "claude", name: "Claude", freshness: 30 * 60, beatsPerRead: 2)
     static let codex = ProviderSource(id: "codex", name: "Codex", freshness: 12 * 60, beatsPerRead: 1)
     static let agy = ProviderSource(
         id: "agy", name: "Antigravity", freshness: 25 * 60,
@@ -45,12 +47,13 @@ nonisolated struct QuotaStore {
         states = states.filter { id, _ in providers.contains { $0.id == id } }
     }
 
-    mutating func apply(_ result: ReadResult, to id: String) {
+    mutating func apply(_ result: ReadResult, to id: String, at now: Date = .now) {
         guard sources.contains(where: { $0.id == id }) else { return }
         var state = states[id] ?? State()
         switch result {
         case let .success(groups, readAt):
-            if readAt >= state.reading?.readAt ?? .distantPast {
+            // A time in the future comes from a clock that was wrong, and would block every later reading.
+            if readAt >= state.reading?.readAt ?? .distantPast || state.reading.map({ $0.readAt > now }) == true {
                 state.reading = (limited(groups), readAt)
             }
             state.latest = result

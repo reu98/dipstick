@@ -7,12 +7,27 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		1FC0000130DC0000002E70C4 /* claude-statusline in Embed Helper */ = {isa = PBXBuildFile; fileRef = 1F7805B030DBE566002E70C4 /* claude-statusline */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		1F78059530DBE52C002E70C4 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1F78059430DBE52C002E70C4 /* WidgetKit.framework */; };
 		1F78059730DBE52C002E70C4 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1F78059630DBE52C002E70C4 /* SwiftUI.framework */; };
 		1F7805A630DBE52D002E70C4 /* DipstickWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1F78059230DBE52C002E70C4 /* DipstickWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		1FC0000230DC0000002E70C4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1F78057830DBE4F0002E70C4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1F7805AF30DBE566002E70C4;
+			remoteInfo = "claude-statusline";
+		};
+		1FC0000330DC0000002E70C4 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 1F78057830DBE4F0002E70C4 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1F7805AF30DBE566002E70C4;
+			remoteInfo = "claude-statusline";
+		};
 		1F7805A430DBE52D002E70C4 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 1F78057830DBE4F0002E70C4 /* Project object */;
@@ -23,6 +38,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		1FC0000630DC0000002E70C4 /* Embed Helper */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				1FC0000130DC0000002E70C4 /* claude-statusline in Embed Helper */,
+			);
+			name = "Embed Helper";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		1F7805AB30DBE52D002E70C4 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -181,11 +207,13 @@
 				1F78057D30DBE4F0002E70C4 /* Frameworks */,
 				1F78057E30DBE4F0002E70C4 /* Resources */,
 				1F7805AB30DBE52D002E70C4 /* Embed Foundation Extensions */,
+				1FC0000630DC0000002E70C4 /* Embed Helper */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				1F7805A530DBE52D002E70C4 /* PBXTargetDependency */,
+				1FC0000430DC0000002E70C4 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				1F78058230DBE4F0002E70C4 /* Dipstick */,
@@ -255,6 +283,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				1FC0000530DC0000002E70C4 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				1F7805B930DBE6A2002E70C4 /* Shared */,
@@ -370,6 +399,16 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		1FC0000430DC0000002E70C4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1F7805AF30DBE566002E70C4 /* claude-statusline */;
+			targetProxy = 1FC0000230DC0000002E70C4 /* PBXContainerItemProxy */;
+		};
+		1FC0000530DC0000002E70C4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1F7805AF30DBE566002E70C4 /* claude-statusline */;
+			targetProxy = 1FC0000330DC0000002E70C4 /* PBXContainerItemProxy */;
+		};
 		1F7805A530DBE52D002E70C4 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 1F78059130DBE52C002E70C4 /* DipstickWidgetExtension */;

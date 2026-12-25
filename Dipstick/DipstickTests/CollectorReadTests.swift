@@ -242,6 +242,46 @@ struct CollectorReadTests {
         #expect(agy.starts == 1)
     }
 
+    @Test func aRequestReadsOnlyThatProvider() async throws {
+        defer { cleanUp() }
+        try directory.script("codex")
+        let claude = StandIn(success), codex = StandIn(success)
+        let collector = collector(["claude": claude, "codex": codex])
+        defer { collector.stop() }
+        collector.read("claude", because: .manual)
+        #expect(claude.starts == 0)
+        await collector.launch()
+        try await until { claude.starts == 1 && codex.starts == 1 }
+        try await settle()
+        collector.read("claude", because: .manual)
+        try await until { claude.starts == 2 }
+        #expect(codex.starts == 1)
+        collector.stop()
+        collector.read("claude", because: .manual)
+        try await settle()
+        #expect(claude.starts == 2)
+    }
+
+    @Test(arguments: [(false, false), (true, false), (false, true)])
+    func changesInARow(manualRead: Bool, turnedOff: Bool) async throws {
+        defer { cleanUp() }
+        var provider = ProviderSource.claude
+        provider.changeGap = 0.5
+        let claude = StandIn(success)
+        let collector = collector(["claude": claude], providers: [provider])
+        defer { collector.stop() }
+        await collector.launch()
+        try await until { status("claude", collector) == .ok }
+        try await Task.sleep(for: .milliseconds(600))
+        for _ in 0..<3 { collector.read("claude", because: .change) }
+        try await until { claude.starts == 2 }
+        if manualRead { collector.read("claude", because: .manual) }
+        if turnedOff { collector.setEnabled(false, for: "claude") }
+        try await Task.sleep(for: .milliseconds(800))
+        // The launch, the first change, and then either the delayed change or what replaced it.
+        #expect(claude.starts == (turnedOff ? 2 : 3))
+    }
+
     @Test func stopEndsEveryRead() async throws {
         defer { cleanUp() }
         try directory.script("codex")

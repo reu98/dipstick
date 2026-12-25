@@ -3,7 +3,7 @@ import Foundation
 /// Decides whether a provider is read now, later or not at all. Gaps run from one start to the next.
 nonisolated struct ReadSchedule {
     enum Cause: String {
-        case launch, wake, beat, manual
+        case launch, wake, beat, manual, change
     }
 
     enum Decision: Equatable {
@@ -29,6 +29,11 @@ nonisolated struct ReadSchedule {
     func decide(_ source: ProviderSource, cause: Cause, isRunning: Bool, at now: Date) -> Decision {
         if cause == .beat {
             guard let interval = source.beatsPerRead, beat.isMultiple(of: interval) else { return .skip }
+        }
+        // Delayed even while a read runs: that one may have started before the change.
+        if cause == .change {
+            guard let last = lastStart[source.id], last <= now, now < last + source.changeGap else { return .start }
+            return .startAt(last + source.changeGap)
         }
         if isRunning { return .skip }
         let isRoutine = cause == .wake || cause == .beat

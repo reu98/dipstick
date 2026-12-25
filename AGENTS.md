@@ -10,10 +10,9 @@ Run from the repo root.
 # Unit tests, no signing needed
 xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme DipstickTests -configuration Debug CODE_SIGNING_ALLOWED=NO test
 
-# Compile check, no signing needed: app plus widget, then the statusline helper.
+# Compile check, no signing needed: app, widget and statusline helper.
 # The separate build folder keeps unsigned output from overwriting the signed app.
 xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme Dipstick -configuration Debug -derivedDataPath "$TMPDIR/dipstick-unsigned" CODE_SIGNING_ALLOWED=NO build
-xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme claude-statusline -configuration Debug -derivedDataPath "$TMPDIR/dipstick-unsigned" CODE_SIGNING_ALLOWED=NO build
 
 # Full signed app with the widget embedded (add -allowProvisioningUpdates if a provisioning profile is missing)
 xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme Dipstick -configuration Debug build
@@ -36,7 +35,7 @@ There is no linter.
 - Run provider CLIs by absolute path with fixed arguments, never through a shell string built from external data.
 - Routine `agy usage --json` reads are at least 10 minutes apart; manual refreshes at least 60 seconds apart. Do not make this configurable: more frequent calls risk the user's Antigravity access.
 - The app never edits Claude Code's `settings.json` without user confirmation, and then only the `statusLine` key, after a backup.
-- `claude-statusline` runs after every Claude Code message: keep it fast, always print one line and exit 0, even on bad input.
+- `claude-statusline` runs after every Claude Code message: keep it fast, always print and exit 0, even on bad input. It prints one line, except that the output of the user's own status line command is printed unchanged.
 - The app has no Dock icon, no menu bar icon and no window except Settings.
 
 ## Gotchas
@@ -46,6 +45,7 @@ There is no linter.
 - `Dipstick/Collection/` compiles into the app and the tests, not into the widget.
 - Child processes get the stored PATH, not the app's, and are ended as a whole process group.
 - Tests must never run a provider CLI: use stand-in sources and temporary directories.
+- Tests run the built statusline helper. It writes next to itself, so only ever run a copy in a temporary directory.
 - The app target defaults to `MainActor` isolation; the widget and `claude-statusline` do not. Code in `Shared/` therefore gets different isolation per target, so mark it explicitly (for example `nonisolated`) where it matters.
 - The widget's bundle ID must start with the app's bundle ID, compared case-sensitively, or embedding fails with "Embedded binary's bundle identifier is not prefixed".
 - An app launched from Finder does not inherit the terminal's `PATH`, so finding a CLI must not rely on the process environment.

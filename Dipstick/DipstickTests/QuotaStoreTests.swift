@@ -15,7 +15,7 @@ struct QuotaStoreTests {
     private func provider(_ results: ReadResult..., source: ProviderSource = .claude) -> QuotaProvider {
         var store = QuotaStore()
         store.setProviders([source])
-        for result in results { store.apply(result, to: source.id) }
+        for result in results { store.apply(result, to: source.id, at: now) }
         return store.snapshot(at: now).providers[0]
     }
 
@@ -69,6 +69,12 @@ struct QuotaStoreTests {
         #expect(percent(provider(success(50, age: 60), success(40))) == 40)
     }
 
+    @Test func aReadingFromTheFutureIsReplaced() {
+        let result = provider(success(50, age: -60), success(40, age: 60))
+        #expect(result.readAt == now - 60)
+        #expect(percent(result) == 40)
+    }
+
     @Test(arguments: zip([-5.0, 0.4, 80.2, 120], [0.0, 0.4, 80.2, 100]))
     func limitsPercent(input: Double, expected: Double) {
         #expect(percent(provider(success(input))) == expected)
@@ -78,8 +84,8 @@ struct QuotaStoreTests {
     @Test func providersAreIndependentAndOrdered() {
         var store = QuotaStore()
         store.setProviders([.claude, .codex])
-        store.apply(success(50), to: "codex")
-        store.apply(success(60), to: "claude")
+        store.apply(success(50), to: "codex", at: now)
+        store.apply(success(60), to: "claude", at: now)
         store.apply(.failure, to: "claude")
         let snapshot = store.snapshot(at: now)
         #expect(snapshot.generatedAt == now)
@@ -92,7 +98,7 @@ struct QuotaStoreTests {
         store.setProviders([.claude, .codex])
         store.apply(success(50), to: "claude")
         store.setProviders([.codex])
-        store.apply(success(60), to: "claude")
+        store.apply(success(60), to: "claude", at: now)
         #expect(store.snapshot(at: now).providers.map(\.id) == ["codex"])
         store.setProviders([.claude, .codex])
         #expect(store.snapshot(at: now).providers[0].reason == "no data yet")

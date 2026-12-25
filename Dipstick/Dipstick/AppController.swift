@@ -2,13 +2,22 @@ import AppKit
 import WidgetKit
 
 final class AppController {
-    let collector = Collector(
-        readDirectories: {
+    private(set) var claude = ClaudeSetup.standard
+    private(set) lazy var collector = Collector(
+        readDirectories: { [weak self] in
             let result = await LoginShell.read()
             EventLog.write("login shell run \(result.succeeded ? "succeeded" : "failed, searching common directories")")
+            self?.use(result)
             return result.directories
         },
-        sources: [ProviderSource.codex.id: CodexSource.read, ProviderSource.agy.id: AgySource.read]
+        sources: [
+            ProviderSource.claude.id: { [weak self] _, _ in
+                guard let setup = await self?.claude else { return .failure }
+                return ClaudeSource.read(setup)
+            },
+            ProviderSource.codex.id: CodexSource.read,
+            ProviderSource.agy.id: AgySource.read,
+        ]
     )
     private var sample: QuotaStore?
     private var found: Set<String> = []
@@ -16,7 +25,8 @@ final class AppController {
     private var activity: NSObjectProtocol?
     private var policy = ReloadPolicy()
     private var delayedRequest: Timer?
-    private var watcher: DispatchSourceFileSystemObject?
+    private var requestWatcher: DispatchSourceFileSystemObject?
+    private var claudeWatcher: DispatchSourceFileSystemObject?
     private var handledRequest = Date.distantPast
 
     func start() {
@@ -31,6 +41,7 @@ final class AppController {
         collector.onChange = { [weak self] isManualRefresh in
             self?.logProviderChanges()
             self?.publish(userRefresh: isManualRefresh)
+            self?.watchClaudeData()
         }
         watchRefreshRequests()
         watchSleep()
@@ -46,11 +57,22 @@ final class AppController {
         Task { await collector.refresh(rereadPath: true) }
     }
 
+    func setUpClaude() throws {
+        try claude.install()
+        collector.read(ProviderSource.claude.id, because: .manual)
+    }
+
+    func removeClaudeSetup() throws {
+        try claude.remove()
+        collector.read(ProviderSource.claude.id, because: .manual)
+    }
+
     /// Ends every timer and child process. The snapshot stays.
     func stop() {
         collector.stop()
         delayedRequest?.invalidate()
-        watcher?.cancel()
+        requestWatcher?.cancel()
+        claudeWatcher?.cancel()
     }
 
     #if DEBUG
@@ -61,19 +83,50 @@ final class AppController {
     }
     #endif
 
+    private func use(_ shell: LoginShell.Result) {
+        // A failed run says nothing about the variable, so the last value stays.
+        if shell.succeeded {
+            claude.configDirectory = shell.configDirectory.map { URL(filePath: $0) } ?? ClaudeSetup.defaultConfigDirectory
+        }
+        do {
+            try claude.refreshHelper()
+        } catch {
+            EventLog.write("claude helper refresh failed")
+        }
+    }
+
     private func watchRefreshRequests() {
-        // The directory, not the file: an atomic write replaces the file.
-        let descriptor = GroupContainer.shared.map { open($0.directory.path, O_EVTONLY) } ?? -1
-        guard descriptor >= 0 else {
-            EventLog.write("cannot watch for refresh requests")
+        requestWatcher = GroupContainer.shared.flatMap { container in
+            watch(container.directory) { [weak self] in self?.handleRefreshRequest() }
+        }
+        if requestWatcher == nil { EventLog.write("cannot watch for refresh requests") }
+    }
+
+    /// Only while there is something to read; the directory appears with the setup.
+    private func watchClaudeData() {
+        let id = ProviderSource.claude.id
+        guard collector.detected[id] != nil, !collector.disabled.contains(id) else {
+            claudeWatcher?.cancel()
+            claudeWatcher = nil
             return
         }
-        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
-        source.setEventHandler { [weak self] in
-            MainActor.assumeIsolated { self?.handleRefreshRequest() }
+        if claudeWatcher == nil {
+            claudeWatcher = watch(claude.dataDirectory) { [weak self] in
+                self?.collector.read(id, because: .change)
+            }
         }
+    }
+
+    /// Nil when the directory cannot be opened.
+    private func watch(_ directory: URL, onWrite: @escaping @MainActor () -> Void) -> DispatchSourceFileSystemObject? {
+        // The directory, not the file: an atomic write replaces the file.
+        let descriptor = open(directory.path, O_EVTONLY)
+        guard descriptor >= 0 else { return nil }
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
+        source.setEventHandler { MainActor.assumeIsolated { onWrite() } }
+        source.setCancelHandler { close(descriptor) }
         source.resume()
-        watcher = source
+        return source
     }
 
     private func watchSleep() {

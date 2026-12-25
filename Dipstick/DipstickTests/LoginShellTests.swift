@@ -12,13 +12,26 @@ struct LoginShellTests {
     }
 
     @Test func noiseAroundTheMarkersIsIgnored() async throws {
-        let result = try await read("echo welcome; PATH=/a:/b; eval \"$2\"; echo goodbye")
+        let result = try await read("unset CLAUDE_CONFIG_DIR; echo welcome; PATH=/a:/b; eval \"$2\"; echo goodbye")
         #expect(result == LoginShell.Result(directories: ["/a", "/b"], succeeded: true))
     }
 
     @Test(arguments: ["echo /a:/b", "PATH=; eval \"$2\"", "PATH=/a; eval \"$2\"; exit 1", "exit 1"])
     func failureUsesTheFallback(body: String) async throws {
         #expect(try await read(body) == LoginShell.Result(directories: fallback, succeeded: false))
+    }
+
+    @Test(arguments: [
+        ("export CLAUDE_CONFIG_DIR=/c", "/c"), ("export CLAUDE_CONFIG_DIR='/c d'", "/c d"),
+        ("unset CLAUDE_CONFIG_DIR", nil), ("export CLAUDE_CONFIG_DIR=", nil), ("export CLAUDE_CONFIG_DIR=c/d", nil),
+    ] as [(String, String?)])
+    func configurationDirectory(setting: String, expected: String?) async throws {
+        let result = try await read("\(setting); PATH=/a; echo noise; eval \"$2\"; echo noise")
+        #expect(result == LoginShell.Result(directories: ["/a"], succeeded: true, configDirectory: expected))
+    }
+
+    @Test func theFallbackHasNoConfigurationDirectory() async throws {
+        #expect(try await read("export CLAUDE_CONFIG_DIR=/c; eval \"$2\"; exit 1").configDirectory == nil)
     }
 
     @Test func hangUsesTheFallback() async throws {

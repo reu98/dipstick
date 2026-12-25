@@ -1,0 +1,9 @@
+{
+  "updated_at": 1800000000,
+  "rate_limits": {
+    "five_hour": {"used_percentage": 23.5, "resets_at": 1800003600},
+    "seven_day": {"used_percentage": 41.2, "resets_at": 1800600000},
+    "spend_limit": {"used_percentage": 1},
+    "something_new": "x"
+  }
+}

@@ -19,13 +19,14 @@ struct ReadScheduleTests {
     }
 
     @Test func intervalsOfTheProviders() {
-        #expect(ProviderSource.all.map(\.beatsPerRead) == [nil, 1, 2])
+        #expect(ProviderSource.all.map(\.beatsPerRead) == [2, 1, 2])
         #expect(ProviderSource.all.map(\.routineGap) == [nil, nil, 600])
         #expect(ProviderSource.all.map(\.manualGap) == [nil, nil, 60])
     }
 
     @Test func beatsSkipAProviderThatIsNotDue() {
-        #expect(decide(.claude, .beat, after: 3600) == .skip)
+        #expect(decide(.claude, .beat, after: 3600, beat: 1) == .skip)
+        #expect(decide(.claude, .beat, after: 3600, beat: 2) == .start)
         #expect(decide(.codex, .beat, after: 300, beat: 1) == .start)
         #expect(decide(.agy, .beat, after: 3600, beat: 1) == .skip)
         #expect(decide(.agy, .beat, after: 3600, beat: 2) == .start)
@@ -48,6 +49,21 @@ struct ReadScheduleTests {
     func providersWithoutGapsStartAtOnce(cause: ReadSchedule.Cause) {
         #expect(decide(.claude, cause, after: 1) == .start)
         #expect(decide(.codex, cause, after: 1) == .start)
+    }
+
+    @Test(arguments: [false, true])
+    func aChangeWaitsOutItsGap(running: Bool) {
+        #expect(decide(.claude, .change, after: 1, running: running) == .startAt(start + 30))
+        #expect(decide(.claude, .change, after: 29.9, running: running) == .startAt(start + 30))
+    }
+
+    @Test(arguments: [30.0, -3600])
+    func aChangeAfterItsGapStartsAtOnce(after: TimeInterval) {
+        #expect(decide(.claude, .change, after: after) == .start)
+    }
+
+    @Test func aChangeToAProviderNeverReadStartsAtOnce() {
+        #expect(ReadSchedule().decide(.claude, cause: .change, isRunning: false, at: start) == .start)
     }
 
     @Test(arguments: [ReadSchedule.Cause.launch, .manual])
