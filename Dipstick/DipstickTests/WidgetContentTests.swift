@@ -212,6 +212,16 @@ struct WidgetContentTests {
         #expect(subline(.unavailable, reason: "not signed in") == "not signed in")
     }
 
+    @Test func timeOfAReading() {
+        func time(_ readAt: Date, _ now: Date) -> String {
+            WidgetContent.time(of: readAt, now: now, calendar: calendar)
+        }
+        #expect(time(now - 3600, now) == "09:18")
+        #expect(time(now - 24 * 3600, now) == "Tue 10:18")
+        let justAfterMidnight = calendar.startOfDay(for: now) + 120
+        #expect(time(justAfterMidnight - 300, justAfterMidnight) == "Tue 23:57")
+    }
+
     @Test func subLineOnlyOnAProvidersFirstRow() {
         var agy = provider("agy", [QuotaGroup(windows: [window()]), QuotaGroup(windows: [window()])], status: .error)
         agy.reason = "read error"

@@ -96,11 +96,13 @@ struct SettingsView: View {
     private func claudeSetupButton(at _: Date) -> some View {
         if collector.detected[ProviderSource.claude.id] != nil {
             if controller.claude.isInPlace {
-                Button("Remove Claude Code Setup") { changeSetup(controller.removeClaudeSetup) }
+                Button("Remove Claude Code Setup") {
+                    changeSetup(controller.removeClaudeSetup, failure: "claude setup removal failed")
+                }
             } else {
                 Button("Set Up Claude Code…") { confirmsSetup = true }
                     .alert("Set up Claude Code?", isPresented: $confirmsSetup) {
-                        Button("Set Up") { changeSetup(controller.setUpClaude) }
+                        Button("Set Up") { changeSetup(controller.setUpClaude, failure: "claude setup failed") }
                         Button("Cancel", role: .cancel) {}
                     } message: {
                         Text(setupExplanation)
@@ -118,12 +120,13 @@ struct SettingsView: View {
             + "\(controller.claude.backupFile.lastPathComponent), next to it. Your current status line keeps working."
     }
 
-    private func changeSetup(_ change: () throws -> Void) {
+    private func changeSetup(_ change: () throws -> Void, failure: String) {
         do {
             try change()
             errorMessage = nil
         } catch {
             errorMessage = error.localizedDescription
+            EventLog.write(failure)
         }
         becameKeyAt = .now
     }
@@ -134,10 +137,7 @@ struct SettingsView: View {
         case .stale: row.readAt.map { WidgetContent.asOf($0, now: now) }
         case .error, .unavailable: row.reason
         }
-        let lastRead = row.readAt.map { "Last read " + $0.formatted(.verbatim(
-            "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
-            timeZone: .current, calendar: .current
-        )) }
+        let lastRead = row.readAt.map { "Last read " + WidgetContent.time(of: $0, now: now) }
         return [status, lastRead].compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -163,6 +163,7 @@ struct SettingsView: View {
                 errorMessage = nil
             } catch {
                 errorMessage = error.localizedDescription
+                EventLog.write("open at login change failed")
             }
             loginStatus = SMAppService.mainApp.status
         }

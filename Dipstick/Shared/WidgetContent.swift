@@ -248,7 +248,11 @@ private nonisolated struct Builder {
 nonisolated extension WidgetContent {
     /// Names the time of an old reading, with the day when it was not today.
     static func asOf(_ readAt: Date, now: Date, calendar: Calendar = .current) -> String {
-        "as of " + format(readAt, calendar.isDate(readAt, inSameDayAs: now) ? "HH:mm" : "EEE HH:mm", calendar: calendar)
+        "as of " + time(of: readAt, now: now, calendar: calendar)
+    }
+
+    static func time(of readAt: Date, now: Date, calendar: Calendar = .current) -> String {
+        format(readAt, calendar.isDate(readAt, inSameDayAs: now) ? "HH:mm" : "EEE HH:mm", calendar: calendar)
     }
 
     fileprivate static func format(_ date: Date, _ pattern: String, calendar: Calendar) -> String {

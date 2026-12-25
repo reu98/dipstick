@@ -67,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             try SMAppService.mainApp.register()
         } catch {
             loginError = error.localizedDescription
+            EventLog.write("open at login change failed")
         }
     }
 
