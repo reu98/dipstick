@@ -14,8 +14,13 @@ xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme DipstickTests -configura
 # The separate build folder keeps unsigned output from overwriting the signed app.
 xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme Dipstick -configuration Debug -derivedDataPath "$TMPDIR/dipstick-unsigned" CODE_SIGNING_ALLOWED=NO build
 
-# Full signed app with the widget embedded (add -allowProvisioningUpdates if a provisioning profile is missing)
+# Development: full signed app with the widget embedded (add -allowProvisioningUpdates if a provisioning profile is missing).
+# Settings has sample buttons in this build.
 xcodebuild -project Dipstick/Dipstick.xcodeproj -scheme Dipstick -configuration Debug build
+
+# Everyday use: signed Release build that replaces /Applications/Dipstick.app.
+# Quit Dipstick first. Repeat weekly: the free account's signing approval expires after 7 days.
+./scripts/install.sh
 ```
 
 There is no linter.
