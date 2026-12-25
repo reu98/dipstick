@@ -186,7 +186,12 @@ nonisolated struct ClaudeSetup: Sendable {
     private func replace(_ file: URL, with data: Data, mode: Int) throws {
         let temporary = file.deletingLastPathComponent().appending(path: ".dipstick-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: temporary) }
-        try data.write(to: temporary, options: .withoutOverwriting)
+        // Private from the start: the settings may contain keys.
+        let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        try handle.write(contentsOf: data)
+        try handle.close()
         try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: temporary.path)
         guard rename(temporary.path, file.path) == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
