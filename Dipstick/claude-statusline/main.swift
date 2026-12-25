@@ -18,7 +18,8 @@ func object(_ data: Data) -> [String: Any]? {
 }
 
 /// Calls `save` with whether the session called the API since its last run, which makes the numbers it reports current.
-/// Nil when that is unknown, as on a session's first run. The lock also keeps runs at once from overwriting each other's numbers.
+/// Not so on a session's first run: it may have been idle for days. Nil without the fields to tell.
+/// The lock also keeps runs at once from overwriting each other's numbers.
 func track(_ payload: [String: Any]?, _ save: (_ isCurrent: Bool?) -> Void) {
     guard let session = payload?["session_id"] as? String,
           let spent = number((payload?["cost"] as? [String: Any])?["total_api_duration_ms"])
@@ -31,7 +32,7 @@ func track(_ payload: [String: Any]?, _ save: (_ isCurrent: Bool?) -> Void) {
     let now = Date.now.timeIntervalSince1970
     var sessions = (try? file.readToEnd()).flatMap(object) ?? [:]
     let last = number((sessions[session] as? [String: Any])?["api_ms"])
-    save(last.map { spent > $0 })
+    save(last.map { spent > $0 } ?? false)
     // After `save`: a run cancelled in between only makes the next one save the same numbers again.
     guard spent != last else { return }
     sessions[session] = ["api_ms": spent, "seen_at": Int(now)]

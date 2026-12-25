@@ -191,6 +191,7 @@ struct StatuslineHelperTests {
         _ = try helper.run(Self.report("active", api: 100, week: 72))
         _ = try helper.run(Self.report("active", api: 200, week: 0))
         _ = try helper.run(Self.report("idle", api: 100, week: 72))
+        _ = try helper.run(Self.report("idle, first seen now", api: 100, week: 72))
         try expectSaved(helper, Self.payload(nil, (0, Self.later)))
         _ = try helper.run(Self.report("active", api: 300, week: 1))
         _ = try helper.run(Self.report("active", api: 400, week: 0))
@@ -203,6 +204,7 @@ struct StatuslineHelperTests {
         defer { helper.remove() }
         _ = try helper.run(Self.report("idle", api: 100, week: 10))
         _ = try helper.run(Self.report("active", api: 100, week: 20))
+        _ = try helper.run(Self.report("active", api: 200, week: 20))
         _ = try helper.run(Self.report("idle", api: 100, week: 10))
         // Less time than before, as after a resume, does not show an API call either.
         _ = try helper.run(Self.report("idle", api: 50, week: 10))
