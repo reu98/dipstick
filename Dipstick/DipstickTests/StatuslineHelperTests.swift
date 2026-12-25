@@ -177,9 +177,40 @@ struct StatuslineHelperTests {
     @Test func aSavedWindowPastItsResetIsDropped() throws {
         let helper = try Helper()
         defer { helper.remove() }
-        _ = try helper.run(Self.payload((63, 1), (59, Self.later)))
-        _ = try helper.run(Self.payload(nil, (59, Self.later)))
+        try Data(Self.payload((63, 1), (59, Self.later)).utf8).write(to: helper.saved)
+        _ = try helper.run(Self.payload(nil, (60, Self.later)))
+        try expectSaved(helper, Self.payload(nil, (60, Self.later)))
+    }
+
+    @Test func aGivenWindowPastItsResetIsNotSaved() throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        _ = try helper.run(Self.payload((95, Self.soon - 3601), (59, Self.later)))
         try expectSaved(helper, Self.payload(nil, (59, Self.later)))
+    }
+
+    @Test func onlyNewNumbersGetANewTime() throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        // The first window is past its reset, so a report without it still brings nothing new.
+        for five in [(used: 40, resets: Self.soon), (used: 40, resets: 1)] {
+            let limits = Self.payload(five, (59, Self.later)).dropFirst()
+            try Data((#"{"updated_at":5,"# + limits).utf8).write(to: helper.saved)
+            _ = try helper.run(Self.payload(five, (59, Self.later)))
+            _ = try helper.run(Self.payload(nil, (59, Self.later)))
+            #expect(helper.savedObject?["updated_at"] as? Int == 5)
+        }
+        _ = try helper.run(Self.payload(nil, (60, Self.later)))
+        #expect(try #require(helper.savedObject?["updated_at"] as? Int) > 5)
+    }
+
+    @Test(arguments: ["null", "7", #"{"used_percentage":0,"resets_at":null}"#, #"{"resets_at":9999999999}"#])
+    func anUnusableWindowDoesNotSpoilTheOther(window: String) throws {
+        let helper = try Helper()
+        defer { helper.remove() }
+        let week = #""seven_day":{"used_percentage":41,"resets_at":\#(Self.later)}"#
+        _ = try helper.run(#"{"rate_limits":{"five_hour":\#(window),\#(week)}}"#)
+        try expectSaved(helper, Self.payload(nil, (41, Self.later)))
     }
 
     @Test func thePreviousCommandGetsTheSameInputDirectoryAndEnvironment() throws {

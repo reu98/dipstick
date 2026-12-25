@@ -24,26 +24,29 @@ func object(_ data: Data) -> [String: Any]? {
 func save(_ limits: [String: Any]?) {
     guard var limits else { return }
     let file = directory.appending(path: "claude.json")
-    let previous = (try? Data(contentsOf: file)).flatMap(object)?["rate_limits"] as? [String: Any] ?? [:]
+    let previous = (try? Data(contentsOf: file)).flatMap(object)?["rate_limits"] as? [String: Any]
     let now = Date.now.timeIntervalSince1970
-    var outdated = false
+    var isNew = previous == nil
     for name in ["five_hour", "seven_day"] {
-        // A window past its reset would pass for a current one under a newer `updated_at`.
-        guard let kept = window(previous[name]), kept.resets > now else { continue }
-        let given = window(limits[name])
-        if let given, (given.resets, given.used) >= (kept.resets, kept.used) { continue }
-        outdated = outdated || given != nil
-        limits[name] = previous[name]
+        let kept = window(previous?[name], at: now)
+        if let given = window(limits[name], at: now),
+           kept.map({ (given.resets, given.used) > ($0.resets, $0.used) }) ?? true {
+            isNew = true
+        } else {
+            limits[name] = kept == nil ? nil : previous?[name]
+        }
     }
-    // Nothing new in an outdated report: the saved numbers keep their time.
-    if outdated, NSDictionary(dictionary: limits).isEqual(to: previous) { return }
+    // An idle session may repeat its last report without end: the saved numbers keep their time.
+    guard isNew else { return }
     let saved: [String: Any] = ["updated_at": Int(now), "rate_limits": limits]
     try? JSONSerialization.data(withJSONObject: saved).write(to: file, options: .atomic)
 }
 
-func window(_ value: Any?) -> (resets: Double, used: Double)? {
+/// Nil also for a window past its reset: it would pass for a current one under a newer `updated_at`.
+func window(_ value: Any?, at now: Double) -> (resets: Double, used: Double)? {
     guard let window = value as? [String: Any],
-          let resets = number(window["resets_at"]), let used = number(window["used_percentage"])
+          let resets = number(window["resets_at"]), let used = number(window["used_percentage"]),
+          resets > now
     else { return nil }
     return (resets, used)
 }
